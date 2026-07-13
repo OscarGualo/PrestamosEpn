@@ -1,0 +1,19 @@
+/* ===========================================
+   Módulo Encargados - pantalla Editar
+   (reutiliza .form-card / .readonly-box / .form-grid-2
+   de encargados-crear.css)
+   =========================================== */
+
+.empty-panel {
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  padding: 32px 20px;
+}
+
+.form-card-subtitle {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  margin-top: -14px;
+  margin-bottom: 20px;
+}

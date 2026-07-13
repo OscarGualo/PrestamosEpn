@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detalle laptop · Sistema de Gestión de Préstamos</title>
+  <link rel="icon" href="../assets/logo-epn.png" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/app-layout.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/laptops.css" />
+  <link rel="stylesheet" href="../css/laptops-detalle.css" />
+</head>
+<body>
+
+  <div class="app-shell">
+    <div id="sidebarMount"></div>
+
+    <div class="app-main">
+      <div id="topbarMount"></div>
+
+      <main class="app-content">
+
+        <!-- Barra de pestañas -->
+        <div class="module-tabs">
+          <a href="laptops.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M1 20h22" />
+            </svg>
+            Laptops
+          </a>
+          <a href="laptops-crear.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Nueva laptop
+          </a>
+          <a href="laptops-editar.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+            </svg>
+            Editar
+          </a>
+          <button type="button" class="module-tab active">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            Detalle
+          </button>
+          <a href="laptops-eliminar.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6" /><path d="M14 11v6" />
+              <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+            </svg>
+            Eliminar
+          </a>
+        </div>
+
+        <!-- Selector -->
+        <div class="card" style="margin-bottom: 20px;">
+          <div class="toolbar-row">
+            <div class="toolbar-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" />
+              </svg>
+              <span>Seleccionar laptop</span>
+            </div>
+            <div class="toolbar-actions">
+              <div class="search-input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input type="text" id="buscarLaptopInput" placeholder="Buscar laptop..." />
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Marca / Modelo</th>
+                  <th>Estado</th>
+                  <th>Disponibilidad</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="selectorTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Estado vacío -->
+        <div class="card card-pad empty-panel" id="panelEmpty">
+          Seleccione una laptop de la lista para ver su detalle.
+        </div>
+
+        <!-- Panel de detalle -->
+        <div class="dash-tables-grid" id="panelDetalle" style="display:none;">
+          <div class="card">
+            <div class="detail-card-header">
+              <div class="detail-card-header-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M1 20h22" />
+                </svg>
+                <span id="detalleTitulo">—</span>
+              </div>
+              <span class="badge" id="detalleDisponibilidadBadge">—</span>
+            </div>
+
+            <div class="detail-rows">
+              <div class="detail-row"><span class="detail-label">ID laptop</span><span class="detail-value" id="detId">—</span></div>
+              <div class="detail-row"><span class="detail-label">Marca</span><span class="detail-value" id="detMarca">—</span></div>
+              <div class="detail-row"><span class="detail-label">Modelo</span><span class="detail-value" id="detModelo">—</span></div>
+              <div class="detail-row"><span class="detail-label">Procesador</span><span class="detail-value" id="detProcesador">—</span></div>
+              <div class="detail-row"><span class="detail-label">RAM</span><span class="detail-value" id="detRam">—</span></div>
+              <div class="detail-row"><span class="detail-label">Estado físico</span><span class="detail-value" id="detEstado">—</span></div>
+              <div class="detail-row"><span class="detail-label">Fragmento</span><span class="detail-value text-primary" id="detFragmento">—</span></div>
+              <div class="detail-row"><span class="detail-label">Historial préstamos</span><span class="detail-value" id="detHistorialCount">—</span></div>
+            </div>
+
+            <div class="detail-footer">
+              <a href="#" class="btn btn-primary btn-sm" id="editarLink">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+                </svg>
+                Editar
+              </a>
+              <a href="#" class="table-action-btn danger" id="eliminarLink" title="Eliminar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                </svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="detail-card-header">
+              <div class="detail-card-header-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 12a9 9 0 1 0 9-9" /><path d="M3 5v7h7" />
+                </svg>
+                <span>Historial préstamos</span>
+              </div>
+              <span class="card-count-badge" id="historialCountBadge">0</span>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Nro</th>
+                    <th>Estudiante</th>
+                    <th>Fecha</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="historialTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/data-mock.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/laptops-detalle.js"></script>
+</body>
+</html>

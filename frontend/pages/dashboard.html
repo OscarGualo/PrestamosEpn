@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard · Sistema de Gestión de Préstamos</title>
+  <link rel="icon" href="../assets/logo-epn.png" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/app-layout.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+</head>
+<body>
+
+  <div class="app-shell">
+    <div id="sidebarMount"></div>
+
+    <div class="app-main">
+      <div id="topbarMount"></div>
+
+      <main class="app-content">
+
+        <!-- Banner de bienvenida -->
+        <div class="card welcome-banner">
+          <img src="../assets/mascota-poli.png" alt="Poli, mascota EPN" />
+          <div class="welcome-banner-text">
+            <div class="wb-title" id="bannerSedeNombre">Sistema de Gestión de Préstamos · EPN</div>
+            <div class="wb-sub" id="bannerNodo">Nodo Rubén Orellana</div>
+            <div class="wb-address">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span id="bannerDireccion">Av. Ladrón de Guevara E11-253</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stat cards -->
+        <div class="stats-grid">
+          <div class="card stat-card">
+            <div class="stat-icon blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M1 20h22" />
+              </svg>
+            </div>
+            <div class="stat-value" id="statLaptops">0</div>
+            <div class="stat-label">Laptops en nodo</div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="stat-icon gray">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+              </svg>
+            </div>
+            <div class="stat-value" id="statDisponibles">0</div>
+            <div class="stat-label">Disponibles</div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="stat-icon green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="8" y="2" width="8" height="4" rx="1" />
+                <path d="M9 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4" />
+              </svg>
+            </div>
+            <div class="stat-value" id="statPrestamos">0</div>
+            <div class="stat-label">Préstamos activos</div>
+          </div>
+
+          <div class="card stat-card" id="ayudantesStatCard">
+            <div class="stat-icon amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <line x1="20" y1="8" x2="20" y2="14" /><line x1="17" y1="11" x2="23" y2="11" />
+              </svg>
+            </div>
+            <div class="stat-value" id="statAyudantes">0</div>
+            <div class="stat-label">Ayudantes</div>
+          </div>
+        </div>
+
+        <!-- Tablas: Laptops del nodo / Préstamos activos -->
+        <div class="dash-tables-grid">
+          <div class="card">
+            <div class="card-header">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M1 20h22" />
+              </svg>
+              Laptops del nodo
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Marca/Modelo</th>
+                    <th>Disponibilidad</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="laptopsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="8" y="2" width="8" height="4" rx="1" />
+                <path d="M9 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4" />
+              </svg>
+              Préstamos activos
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID Préstamo</th>
+                    <th>Laptop</th>
+                    <th>Estudiante</th>
+                    <th>Fecha</th>
+                  </tr>
+                </thead>
+                <tbody id="prestamosTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Accesos rápidos -->
+        <div class="quick-grid">
+          <a href="laptops.html" class="card quick-card">
+            <div class="quick-card-icon" style="background:#eaf0f9;color:var(--color-primary)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M1 20h22" />
+              </svg>
+            </div>
+            <span>Laptops</span>
+          </a>
+
+          <a href="ayudantes.html" class="card quick-card" id="quickAyudantes">
+            <div class="quick-card-icon" style="background:#fdf1e0;color:var(--color-warning)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <line x1="20" y1="8" x2="20" y2="14" /><line x1="17" y1="11" x2="23" y2="11" />
+              </svg>
+            </div>
+            <span>Ayudantes</span>
+          </a>
+
+          <a href="prestamos.html" class="card quick-card">
+            <div class="quick-card-icon" style="background:var(--color-success-bg);color:var(--color-success)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="8" y="2" width="8" height="4" rx="1" />
+                <path d="M9 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4" />
+              </svg>
+            </div>
+            <span>Préstamos</span>
+          </a>
+
+          <a href="encargados.html" class="card quick-card">
+            <div class="quick-card-icon" style="background:#f2f4f7;color:var(--color-text-secondary)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <span>Encargados</span>
+          </a>
+
+          <a href="estudiantes.html" class="card quick-card">
+            <div class="quick-card-icon" style="background:#eaf6f0;color:var(--color-success)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 10L12 5 2 10l10 5 10-5z" />
+                <path d="M6 12v5c0 1 3 3 6 3s6-2 6-3v-5" />
+              </svg>
+            </div>
+            <span>Estudiantes</span>
+          </a>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/data-mock.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nuevo encargado · Sistema de Gestión de Préstamos</title>
+  <link rel="icon" href="../assets/logo-epn.png" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/app-layout.css" />
+  <link rel="stylesheet" href="../css/encargados.css" />
+  <link rel="stylesheet" href="../css/encargados-crear.css" />
+</head>
+<body>
+
+  <div class="app-shell">
+    <div id="sidebarMount"></div>
+
+    <div class="app-main">
+      <div id="topbarMount"></div>
+
+      <main class="app-content">
+
+        <!-- Barra de pestañas -->
+        <div class="module-tabs">
+          <a href="encargados.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            Encargados
+          </a>
+          <button type="button" class="module-tab active">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Nuevo Encargado
+          </button>
+          <a href="encargados-editar.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+            </svg>
+            Editar
+          </a>
+          <a href="encargados-detalle.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            Detalle
+          </a>
+          <a href="encargados-eliminar.html" class="module-tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+              <path d="M10 11v6" /><path d="M14 11v6" />
+              <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+            </svg>
+            Eliminar
+          </a>
+        </div>
+
+        <div class="form-card-wrap">
+          <form id="encargadoForm" class="card form-card" novalidate>
+            <div class="form-card-title">Nuevo encargado</div>
+
+            <div class="form-error" id="formError">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span id="formErrorText">Complete los campos requeridos.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="cedulaInput">Cédula <span class="required">*</span></label>
+              <input type="text" id="cedulaInput" placeholder="10 dígitos" maxlength="10" />
+            </div>
+
+            <div class="form-section-label">Datos de identidad</div>
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="nombreInput">Nombre <span class="required">*</span></label>
+                <input type="text" id="nombreInput" />
+              </div>
+              <div class="form-field">
+                <label for="apellidoInput">Apellido <span class="required">*</span></label>
+                <input type="text" id="apellidoInput" />
+              </div>
+            </div>
+
+            <div class="form-field" style="margin-top: 18px;">
+              <label for="telefonoInput">Teléfono</label>
+              <input type="text" id="telefonoInput" placeholder="09XXXXXXXX" />
+            </div>
+
+            <div id="camposAdminOrellana">
+              <div class="form-field" style="margin-top: 18px;">
+                <label for="correoInput">Correo institucional <span class="required">*</span></label>
+                <input type="email" id="correoInput" placeholder="usuario@epn.edu.ec" />
+              </div>
+
+              <div class="form-section-label">Datos académicos</div>
+              <div class="form-grid-2">
+                <div class="form-field">
+                  <label for="nivelSelect">Nivel de título <span class="required">*</span></label>
+                  <select id="nivelSelect">
+                    <option value="">— Seleccionar —</option>
+                    <option value="Tercer nivel">Tercer nivel</option>
+                    <option value="Cuarto nivel">Cuarto nivel</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="salarioInput">Salario mensual ($) <span class="required">*</span></label>
+                  <input type="number" id="salarioInput" placeholder="0.00" min="0" step="0.01" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-field" style="margin-top: 18px;">
+              <div class="form-field-label-static">Sede asignada</div>
+              <div class="readonly-box" id="sedeBox">01 — Rubén Orellana</div>
+            </div>
+
+            <div class="form-footer">
+              <div class="form-required-note">* Requerido</div>
+              <div class="form-footer-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="cancelarBtn">Cancelar</button>
+                <button type="submit" class="btn btn-primary btn-sm">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  Guardar
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/data-mock.js"></script>
+  <script src="../js/layout.js"></script>
+  <script src="../js/encargados-crear.js"></script>
+</body>
+</html>

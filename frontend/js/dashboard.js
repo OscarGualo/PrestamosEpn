@@ -1,0 +1,84 @@
+document.addEventListener("DOMContentLoaded", () => {
+  const sede = getSedeActiva();
+  const data = getMockSede(sede.id);
+
+  renderAppLayout("dashboard", {
+    title: "Dashboard",
+    subtitle: `Resumen del nodo — ${sede.nombreCorto}`,
+  });
+
+  // ----- Banner -----
+  document.getElementById("bannerSedeNombre").textContent = `Sistema de Gestión de Préstamos · EPN`;
+  document.getElementById("bannerNodo").textContent = data.sedeInfo.nombre;
+  document.getElementById("bannerDireccion").textContent = data.sedeInfo.direccion;
+
+  // ----- Stats -----
+  const disponibles = data.laptops.filter((l) => l.disponibilidad === "Disponible").length;
+  const prestamosActivos = data.prestamos.filter((p) => p.estado === "Activo").length;
+
+  document.getElementById("statLaptops").textContent = data.laptops.length;
+  document.getElementById("statDisponibles").textContent = disponibles;
+  document.getElementById("statPrestamos").textContent = prestamosActivos;
+
+  const ayudantesStatCard = document.getElementById("ayudantesStatCard");
+  if (sede.id === "01") {
+    document.getElementById("statAyudantes").textContent = data.ayudantes.length;
+  } else {
+    ayudantesStatCard.style.display = "none";
+  }
+
+  // ----- Tabla Laptops del nodo -----
+  const laptopsBody = document.getElementById("laptopsTableBody");
+  if (data.laptops.length === 0) {
+    laptopsBody.innerHTML = `<tr class="empty-row"><td colspan="4">No hay laptops registradas en este nodo.</td></tr>`;
+  } else {
+    laptopsBody.innerHTML = data.laptops
+      .map(
+        (l) => `
+        <tr>
+          <td>${l.id}</td>
+          <td>${l.marca} ${l.modelo}</td>
+          <td><span class="badge ${l.disponibilidad === "Disponible" ? "badge-success" : "badge-danger"}">${l.disponibilidad}</span></td>
+          <td><span class="badge ${badgeEstadoClass(l.estado)}">${l.estado}</span></td>
+        </tr>`
+      )
+      .join("");
+  }
+
+  // ----- Tabla Préstamos activos -----
+  const prestamosBody = document.getElementById("prestamosTableBody");
+  const activos = data.prestamos.filter((p) => p.estado === "Activo");
+  if (activos.length === 0) {
+    prestamosBody.innerHTML = `<tr class="empty-row"><td colspan="4">No hay préstamos activos en este nodo.</td></tr>`;
+  } else {
+    prestamosBody.innerHTML = activos
+      .map(
+        (p) => `
+        <tr>
+          <td>${p.id}</td>
+          <td>${p.idLaptop}</td>
+          <td>${p.codigoEstudiante}</td>
+          <td>${formatFecha(p.fechaPrestamo)}</td>
+        </tr>`
+      )
+      .join("");
+  }
+
+  // ----- Accesos rápidos -----
+  const quickAyudantes = document.getElementById("quickAyudantes");
+  if (sede.id !== "01" && quickAyudantes) {
+    quickAyudantes.style.display = "none";
+  }
+});
+
+function badgeEstadoClass(estado) {
+  if (estado === "Bueno") return "badge-success";
+  if (estado === "Regular") return "badge-warning";
+  return "badge-danger";
+}
+
+function formatFecha(iso) {
+  if (!iso) return "-";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}

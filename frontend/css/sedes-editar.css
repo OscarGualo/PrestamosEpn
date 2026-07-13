@@ -1,0 +1,25 @@
+/* ===========================================
+   Módulo Sedes - pantalla Editar
+   =========================================== */
+
+.sedes-editar-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 480px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.sedes-editar-left {
+  display: flex;
+  flex-direction: column;
+}
+
+.sedes-editar-right {
+  height: 100%;
+}
+
+@media (max-width: 960px) {
+  .sedes-editar-grid {
+    grid-template-columns: 1fr;
+  }
+}

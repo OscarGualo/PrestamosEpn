@@ -1,0 +1,23 @@
+/* ===========================================
+   Módulo Préstamos - pantalla Editar / Devolver
+   =========================================== */
+
+#devolverBtn {
+  width: auto;
+  color: var(--color-primary);
+  border-color: var(--color-primary-light);
+}
+
+@media (max-width: 620px) {
+  .form-footer {
+    align-items: flex-start;
+  }
+  #devolverBtn {
+    order: 2;
+  }
+  .form-footer-actions {
+    order: 1;
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
