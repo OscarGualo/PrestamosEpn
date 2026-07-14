@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
   const esOrellana = sede.id === "01";
@@ -10,6 +10,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!esOrellana) {
     document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
+  }
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (esOrellana) {
+    try {
+      data.estudiantes = await fetchEstudiantes(sede.id);
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
   }
 
   document.getElementById("rowCedula").style.display = esOrellana ? "flex" : "none";

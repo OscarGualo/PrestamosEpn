@@ -16,6 +16,7 @@ const cors = require("cors");
 const laptopsRouter = require("./routes/laptops.routes");
 const encargadosRouter = require("./routes/encargados.routes");
 const ayudantesRouter = require("./routes/ayudantes.routes");
+const estudiantesRouter = require("./routes/estudiantes.routes");
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.get("/api/health", (req, res) => {
 app.use("/api/laptops", laptopsRouter);
 app.use("/api/encargados", encargadosRouter);
 app.use("/api/ayudantes", ayudantesRouter);
+app.use("/api/estudiantes", estudiantesRouter);
 
 const PORT = process.env.PORT || 3000;
 

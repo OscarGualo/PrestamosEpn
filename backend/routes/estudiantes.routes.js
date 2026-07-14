@@ -1,0 +1,246 @@
+/**
+ * routes/estudiantes.routes.js
+ * ------------------------------
+ * Estudiante es una sola entidad fragmentada verticalmente:
+ * Estudiante_General (nombre, apellido, correo) + Estudiante_Confidencial
+ * (cédula, carrera — "por datos sensibles", solo existe en Orellana),
+ * unidas por codigo_unico. Estudiante_Confidencial tiene FK hacia
+ * Estudiante_General, así que el orden de escritura importa: insertar
+ * General primero, borrar Confidencial primero.
+ *
+ * Alcance de este endpoint: solo escribe/lee contra RubenOrellana. El
+ * Bosque también tiene su propia tabla Estudiante_General (réplica
+ * reducida), pero ese nodo no se toca desde aquí — sigue en mock hasta
+ * que se construyan los módulos reales de El Bosque.
+ */
+
+const express = require("express");
+const sql = require("mssql");
+const { getPoolForSede, esSedeValida } = require("../db/pools");
+const { mensajeAmigable } = require("../db/sqlErrors");
+
+const router = express.Router();
+
+function resolverSede(idSedeCrudo) {
+  const idSede = idSedeCrudo || "01";
+  if (!esSedeValida(idSede)) return null;
+  return idSede;
+}
+
+function manejarError(res, contexto, error) {
+  console.error(contexto, error.message);
+  const amigable = mensajeAmigable(error);
+  if (amigable) {
+    return res.status(400).json({ error: amigable });
+  }
+  res.status(500).json({ error: "Error en el servidor", detalle: error.message });
+}
+
+// ----- Listar estudiantes (con JOIN de las dos tablas) -----
+router.get("/", async (req, res) => {
+  try {
+    const idSede = resolverSede(req.query.sede);
+    if (!idSede) {
+      return res.status(400).json({ error: "Sede inválida" });
+    }
+    if (idSede !== "01") {
+      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+    }
+
+    const pool = await getPoolForSede(idSede);
+    const resultado = await pool.request().query(`
+      SELECT
+        eg.codigo_unico,
+        eg.nombre_estudiante,
+        eg.apellido_estudiante,
+        eg.correo_institucional,
+        ec.cedula_estudiante,
+        ec.carrera
+      FROM Estudiante_General eg
+      JOIN Estudiante_Confidencial ec ON ec.codigo_unico = eg.codigo_unico
+    `);
+
+    res.json(resultado.recordset);
+  } catch (error) {
+    manejarError(res, "Error en GET /api/estudiantes:", error);
+  }
+});
+
+// ----- Crear estudiante (transacción: General + Confidencial) -----
+router.post("/", async (req, res) => {
+  const idSede = resolverSede(req.body.idSede);
+  if (!idSede) {
+    return res.status(400).json({ error: "Sede inválida" });
+  }
+  if (idSede !== "01") {
+    return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+  }
+
+  const { codigo, cedula, nombre, apellido, correo, carrera } = req.body;
+  if (!codigo || !cedula || !nombre || !apellido || !correo || !carrera) {
+    return res.status(400).json({ error: "Faltan campos requeridos" });
+  }
+
+  const pool = await getPoolForSede(idSede);
+  const transaction = new sql.Transaction(pool);
+
+  try {
+    await transaction.begin();
+
+    await new sql.Request(transaction)
+      .input("codigo", sql.VarChar, codigo)
+      .input("nombre", sql.VarChar, nombre)
+      .input("apellido", sql.VarChar, apellido)
+      .input("correo", sql.VarChar, correo)
+      .query(`
+        INSERT INTO Estudiante_General (codigo_unico, nombre_estudiante, apellido_estudiante, correo_institucional)
+        VALUES (@codigo, @nombre, @apellido, @correo)
+      `);
+
+    await new sql.Request(transaction)
+      .input("codigo", sql.VarChar, codigo)
+      .input("cedula", sql.VarChar, cedula)
+      .input("carrera", sql.VarChar, carrera)
+      .query(`
+        INSERT INTO Estudiante_Confidencial (codigo_unico, cedula_estudiante, carrera)
+        VALUES (@codigo, @cedula, @carrera)
+      `);
+
+    await transaction.commit();
+    res.status(201).json({
+      codigo_unico: codigo,
+      nombre_estudiante: nombre,
+      apellido_estudiante: apellido,
+      correo_institucional: correo,
+      cedula_estudiante: cedula,
+      carrera,
+    });
+  } catch (error) {
+    await transaction.rollback();
+    manejarError(res, "Error en POST /api/estudiantes:", error);
+  }
+});
+
+// ----- Editar estudiante (transacción: General + Confidencial) -----
+router.put("/:codigo", async (req, res) => {
+  const idSede = resolverSede(req.body.idSede);
+  if (!idSede) {
+    return res.status(400).json({ error: "Sede inválida" });
+  }
+  if (idSede !== "01") {
+    return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+  }
+
+  const { codigo } = req.params;
+  const { nombre, apellido, correo, carrera } = req.body;
+  if (!nombre || !apellido || !correo || !carrera) {
+    return res.status(400).json({ error: "Faltan campos requeridos" });
+  }
+
+  const pool = await getPoolForSede(idSede);
+  const transaction = new sql.Transaction(pool);
+
+  try {
+    await transaction.begin();
+
+    const resultadoGeneral = await new sql.Request(transaction)
+      .input("codigo", sql.VarChar, codigo)
+      .input("nombre", sql.VarChar, nombre)
+      .input("apellido", sql.VarChar, apellido)
+      .input("correo", sql.VarChar, correo)
+      .query(`
+        UPDATE Estudiante_General
+        SET nombre_estudiante = @nombre, apellido_estudiante = @apellido, correo_institucional = @correo
+        WHERE codigo_unico = @codigo
+      `);
+
+    const resultadoConfidencial = await new sql.Request(transaction)
+      .input("codigo", sql.VarChar, codigo)
+      .input("carrera", sql.VarChar, carrera)
+      .query(`
+        UPDATE Estudiante_Confidencial
+        SET carrera = @carrera
+        WHERE codigo_unico = @codigo
+      `);
+
+    if (resultadoGeneral.rowsAffected[0] === 0 || resultadoConfidencial.rowsAffected[0] === 0) {
+      await transaction.rollback();
+      return res.status(404).json({ error: "Estudiante no encontrado" });
+    }
+
+    await transaction.commit();
+
+    const cedulaActual = await pool
+      .request()
+      .input("codigo", sql.VarChar, codigo)
+      .query("SELECT cedula_estudiante FROM Estudiante_Confidencial WHERE codigo_unico = @codigo");
+
+    res.json({
+      codigo_unico: codigo,
+      nombre_estudiante: nombre,
+      apellido_estudiante: apellido,
+      correo_institucional: correo,
+      cedula_estudiante: cedulaActual.recordset[0]?.cedula_estudiante,
+      carrera,
+    });
+  } catch (error) {
+    await transaction.rollback();
+    manejarError(res, "Error en PUT /api/estudiantes/:codigo:", error);
+  }
+});
+
+// ----- Eliminar estudiante -----
+router.delete("/:codigo", async (req, res) => {
+  try {
+    const idSede = resolverSede(req.query.sede);
+    if (!idSede) {
+      return res.status(400).json({ error: "Sede inválida" });
+    }
+    if (idSede !== "01") {
+      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+    }
+
+    const { codigo } = req.params;
+    const pool = await getPoolForSede(idSede);
+
+    const existe = await pool
+      .request()
+      .input("codigo", sql.VarChar, codigo)
+      .query("SELECT codigo_unico FROM Estudiante_General WHERE codigo_unico = @codigo");
+
+    if (existe.recordset.length === 0) {
+      return res.status(404).json({ error: "Estudiante no encontrado" });
+    }
+
+    const conPrestamos = await pool
+      .request()
+      .input("codigo", sql.VarChar, codigo)
+      .query("SELECT TOP 1 1 AS existe FROM Prestamo_01 WHERE codigo_unico_estudiante = @codigo");
+
+    if (conPrestamos.recordset.length > 0) {
+      return res.status(400).json({ error: "No se puede eliminar: este estudiante tiene préstamos registrados en su historial." });
+    }
+
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+      await new sql.Request(transaction)
+        .input("codigo", sql.VarChar, codigo)
+        .query("DELETE FROM Estudiante_Confidencial WHERE codigo_unico = @codigo");
+
+      await new sql.Request(transaction)
+        .input("codigo", sql.VarChar, codigo)
+        .query("DELETE FROM Estudiante_General WHERE codigo_unico = @codigo");
+
+      await transaction.commit();
+      res.json({ ok: true });
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  } catch (error) {
+    manejarError(res, "Error en DELETE /api/estudiantes/:codigo:", error);
+  }
+});
+
+module.exports = router;

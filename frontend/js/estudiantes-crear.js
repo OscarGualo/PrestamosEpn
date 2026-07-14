@@ -1,5 +1,6 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
+  const data = getMockSede(sede.id);
 
   renderAppLayout("estudiantes", {
     title: "Nuevo estudiante",
@@ -22,7 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorBox = document.getElementById("formError");
   const errorText = document.getElementById("formErrorText");
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const codigo = document.getElementById("codigoInput").value.trim();
@@ -44,25 +45,20 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const yaExiste =
-      MOCK_DATA["01"].estudiantes.some((est) => est.codigo === codigo) ||
-      MOCK_DATA["02"].estudiantes.some((est) => est.codigo === codigo);
-
-    if (yaExiste) {
+    if (data.estudiantes.some((est) => est.codigo === codigo)) {
       errorText.textContent = "Ya existe un estudiante registrado con ese código único.";
       errorBox.classList.add("visible");
       return;
     }
 
     errorBox.classList.remove("visible");
-    crearEstudiante({ codigo, cedula, nombre, apellido, correo, carrera });
-    window.location.href = "estudiantes.html";
+
+    try {
+      await createEstudiante({ codigo, cedula, nombre, apellido, correo, carrera }, sede.id);
+      window.location.href = "estudiantes.html";
+    } catch (error) {
+      errorText.textContent = `No se pudo crear el estudiante: ${error.message}`;
+      errorBox.classList.add("visible");
+    }
   });
 });
-
-// Fase 1: replica el registro en ambos nodos mock (commit simulado en ambas sedes).
-// Fase 2: reemplazar por fetch POST /api/estudiantes con commit distribuido real (2PC) en ambos nodos.
-function crearEstudiante({ codigo, cedula, nombre, apellido, correo, carrera }) {
-  MOCK_DATA["01"].estudiantes.push({ codigo, cedula, nombre, apellido, correo, carrera });
-  MOCK_DATA["02"].estudiantes.push({ codigo, nombre, apellido, correo });
-}

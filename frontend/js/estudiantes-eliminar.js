@@ -1,5 +1,6 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
+  const data = getMockSede(sede.id);
 
   renderAppLayout("estudiantes", {
     title: "Eliminar estudiante",
@@ -14,9 +15,14 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // El borrado es una operación de coordinador: parte del registro maestro (01)
-  // y remueve la réplica correspondiente en El Bosque (02) si existe.
-  const maestro = MOCK_DATA["01"].estudiantes;
+  let maestro = data.estudiantes;
+
+  // ----- Conexión real al backend -----
+  try {
+    maestro = await fetchEstudiantes(sede.id);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+  }
 
   function prestamosActivosGlobal(codigo) {
     const activos01 = MOCK_DATA["01"].prestamos.filter((p) => p.codigoEstudiante === codigo && p.estado === "Activo").length;
@@ -29,6 +35,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const panelEmpty = document.getElementById("panelEmpty");
   const panelConfirmar = document.getElementById("panelConfirmar");
   const confirmarBtn = document.getElementById("confirmarBtn");
+  const deleteError = document.getElementById("deleteError");
+  const deleteErrorText = document.getElementById("deleteErrorText");
 
   let codigoSeleccionado = null;
 
@@ -75,6 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("confirmNombre").textContent = `${est.nombre} ${est.apellido}`;
     document.getElementById("confirmDetalle").textContent = `${est.codigo} · ${est.carrera}`;
 
+    deleteError.classList.remove("visible");
     panelEmpty.style.display = "none";
     panelConfirmar.style.display = "block";
   }
@@ -83,14 +92,21 @@ document.addEventListener("DOMContentLoaded", () => {
     codigoSeleccionado = null;
     panelConfirmar.style.display = "none";
     panelEmpty.style.display = "block";
+    deleteError.classList.remove("visible");
   }
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  confirmarBtn.addEventListener("click", () => {
+  confirmarBtn.addEventListener("click", async () => {
     if (!codigoSeleccionado) return;
-    eliminarEstudiante(codigoSeleccionado);
-    window.location.href = "estudiantes.html";
+
+    try {
+      await deleteEstudiante(codigoSeleccionado, sede.id);
+      window.location.href = "estudiantes.html";
+    } catch (error) {
+      deleteErrorText.textContent = `No se pudo eliminar el estudiante: ${error.message}`;
+      deleteError.classList.add("visible");
+    }
   });
 
   searchInput.addEventListener("input", () => {
@@ -106,13 +122,3 @@ document.addEventListener("DOMContentLoaded", () => {
   const codigoParam = new URLSearchParams(window.location.search).get("codigo");
   if (codigoParam) seleccionarParaEliminar(codigoParam);
 });
-
-// Fase 1: elimina el registro de ambos nodos mock donde exista el código (se pierde al recargar).
-// Fase 2: reemplazar por fetch DELETE /api/estudiantes/:codigo con commit distribuido en ambos nodos.
-function eliminarEstudiante(codigo) {
-  ["01", "02"].forEach((idSede) => {
-    const arr = MOCK_DATA[idSede].estudiantes;
-    const index = arr.findIndex((e) => e.codigo === codigo);
-    if (index !== -1) arr.splice(index, 1);
-  });
-}

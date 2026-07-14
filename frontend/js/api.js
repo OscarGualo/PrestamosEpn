@@ -215,3 +215,62 @@ async function deleteAyudante(cedula, idSede) {
     throw new Error(await leerError(respuesta));
   }
 }
+
+// Adapta el resultado del JOIN Estudiante_General + Estudiante_Confidencial.
+function mapEstudianteRow(row) {
+  return {
+    codigo: row.codigo_unico,
+    cedula: row.cedula_estudiante,
+    nombre: row.nombre_estudiante,
+    apellido: row.apellido_estudiante,
+    correo: row.correo_institucional,
+    carrera: row.carrera,
+  };
+}
+
+async function fetchEstudiantes(idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/estudiantes?sede=${idSede}`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapEstudianteRow);
+}
+
+async function createEstudiante({ codigo, cedula, nombre, apellido, correo, carrera }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/estudiantes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ codigo, cedula, nombre, apellido, correo, carrera, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapEstudianteRow(await respuesta.json());
+}
+
+async function updateEstudiante(codigo, { nombre, apellido, correo, carrera }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/estudiantes/${codigo}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre, apellido, correo, carrera, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapEstudianteRow(await respuesta.json());
+}
+
+async function deleteEstudiante(codigo, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/estudiantes/${codigo}?sede=${idSede}`, { method: "DELETE" });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+}

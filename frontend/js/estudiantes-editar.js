@@ -1,5 +1,6 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
+  const data = getMockSede(sede.id);
 
   renderAppLayout("estudiantes", {
     title: "Editar estudiante",
@@ -14,9 +15,15 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  // El registro maestro (con cédula/carrera) vive siempre en el nodo Orellana;
-  // Editar coordina la actualización y la replica hacia El Bosque.
-  const maestro = MOCK_DATA["01"].estudiantes;
+  // El registro maestro (con cédula/carrera) vive siempre en el nodo Orellana.
+  let maestro = data.estudiantes;
+
+  // ----- Conexión real al backend -----
+  try {
+    maestro = await fetchEstudiantes(sede.id);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+  }
 
   const tbody = document.getElementById("selectorTableBody");
   const searchInput = document.getElementById("buscarEstudianteInput");
@@ -76,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const codigo = form.dataset.editingCodigo;
@@ -92,8 +99,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     errorBox.classList.remove("visible");
-    actualizarEstudiante(codigo, { nombre, apellido, correo, carrera });
-    window.location.href = "estudiantes.html";
+
+    try {
+      await updateEstudiante(codigo, { nombre, apellido, correo, carrera }, sede.id);
+      window.location.href = "estudiantes.html";
+    } catch (error) {
+      errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
+      errorBox.classList.add("visible");
+    }
   });
 
   searchInput.addEventListener("input", () => {
@@ -109,18 +122,3 @@ document.addEventListener("DOMContentLoaded", () => {
   const codigoParam = new URLSearchParams(window.location.search).get("codigo");
   if (codigoParam) seleccionarEstudiante(codigoParam);
 });
-
-// Fase 1: actualiza el registro maestro (01) y sincroniza (upsert) la réplica reducida en El Bosque (02).
-// Fase 2: reemplazar por fetch PUT /api/estudiantes/:codigo con commit distribuido en ambos nodos.
-function actualizarEstudiante(codigo, cambios) {
-  const maestroEst = MOCK_DATA["01"].estudiantes.find((e) => e.codigo === codigo);
-  if (maestroEst) Object.assign(maestroEst, cambios);
-
-  const reducido = { codigo, nombre: cambios.nombre, apellido: cambios.apellido, correo: cambios.correo };
-  const idxBosque = MOCK_DATA["02"].estudiantes.findIndex((e) => e.codigo === codigo);
-  if (idxBosque === -1) {
-    MOCK_DATA["02"].estudiantes.push(reducido);
-  } else {
-    Object.assign(MOCK_DATA["02"].estudiantes[idxBosque], reducido);
-  }
-}
