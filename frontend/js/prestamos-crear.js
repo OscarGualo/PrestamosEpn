@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -6,6 +6,19 @@ document.addEventListener("DOMContentLoaded", () => {
     title: "Nuevo préstamo",
     subtitle: `Registrar préstamo — ${sede.nombreCorto}`,
   });
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (sede.id === "01") {
+    try {
+      [data.laptops, data.encargados, data.estudiantes] = await Promise.all([
+        fetchLaptops(sede.id),
+        fetchEncargados(sede.id),
+        fetchEstudiantes(sede.id),
+      ]);
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
 
   const laptopSelect = document.getElementById("laptopSelect");
   data.laptops
@@ -36,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorBox = document.getElementById("formError");
   const errorText = document.getElementById("formErrorText");
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const idLaptop = laptopSelect.value;
@@ -57,13 +70,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     errorBox.classList.remove("visible");
+
+    if (sede.id === "01") {
+      try {
+        await createPrestamo({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo }, sede.id);
+        window.location.href = "prestamos.html";
+      } catch (error) {
+        errorText.textContent = `No se pudo crear el préstamo: ${error.message}`;
+        errorBox.classList.add("visible");
+      }
+      return;
+    }
+
     crearPrestamo(data, { idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo });
     window.location.href = "prestamos.html";
   });
 });
 
 // Fase 1: agrega el préstamo al arreglo mock del nodo y marca la laptop como Ocupada.
-// Fase 2: reemplazar por fetch POST /api/prestamos { idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo }
 function crearPrestamo(data, { idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo }) {
   const secuencia = data.prestamos.filter((p) => p.idLaptop === idLaptop).length + 1;
   const id = `${idLaptop}-${String(secuencia).padStart(3, "0")}`;

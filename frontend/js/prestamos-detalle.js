@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -6,6 +6,20 @@ document.addEventListener("DOMContentLoaded", () => {
     title: "Detalle préstamo",
     subtitle: `Consultar préstamo — ${sede.nombreCorto}`,
   });
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (sede.id === "01") {
+    try {
+      [data.prestamos, data.laptops, data.estudiantes, data.encargados] = await Promise.all([
+        fetchPrestamos(sede.id),
+        fetchLaptops(sede.id),
+        fetchEstudiantes(sede.id),
+        fetchEncargados(sede.id),
+      ]);
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
 
   const tbody = document.getElementById("selectorTableBody");
   const searchInput = document.getElementById("buscarPrestamoInput");

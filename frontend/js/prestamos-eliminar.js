@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -7,11 +7,22 @@ document.addEventListener("DOMContentLoaded", () => {
     subtitle: `Eliminar registro cerrado — ${sede.nombreCorto}`,
   });
 
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (sede.id === "01") {
+    try {
+      data.prestamos = await fetchPrestamos(sede.id);
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
+
   const tbody = document.getElementById("selectorTableBody");
   const searchInput = document.getElementById("buscarPrestamoInput");
   const panelEmpty = document.getElementById("panelEmpty");
   const panelConfirmar = document.getElementById("panelConfirmar");
   const confirmarBtn = document.getElementById("confirmarBtn");
+  const deleteError = document.getElementById("deleteError");
+  const deleteErrorText = document.getElementById("deleteErrorText");
 
   let idSeleccionado = null;
 
@@ -58,6 +69,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("confirmTitulo").textContent = `Préstamo ${prestamo.id}`;
     document.getElementById("confirmDetalle").textContent = `${prestamo.idLaptop} → ${prestamo.codigoEstudiante} · ${formatFecha(prestamo.fechaPrestamo)} · ${prestamo.estado}`;
 
+    deleteError.classList.remove("visible");
     panelEmpty.style.display = "none";
     panelConfirmar.style.display = "block";
   }
@@ -66,12 +78,25 @@ document.addEventListener("DOMContentLoaded", () => {
     idSeleccionado = null;
     panelConfirmar.style.display = "none";
     panelEmpty.style.display = "block";
+    deleteError.classList.remove("visible");
   }
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  confirmarBtn.addEventListener("click", () => {
+  confirmarBtn.addEventListener("click", async () => {
     if (!idSeleccionado) return;
+
+    if (sede.id === "01") {
+      try {
+        await deletePrestamo(idSeleccionado, sede.id);
+        window.location.href = "prestamos.html";
+      } catch (error) {
+        deleteErrorText.textContent = `No se pudo eliminar el préstamo: ${error.message}`;
+        deleteError.classList.add("visible");
+      }
+      return;
+    }
+
     eliminarPrestamo(data, idSeleccionado);
     window.location.href = "prestamos.html";
   });

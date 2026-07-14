@@ -274,3 +274,63 @@ async function deleteEstudiante(codigo, idSede) {
     throw new Error(await leerError(respuesta));
   }
 }
+
+// El backend ya arma el id visible como "<idLaptop>-<nroPadded3>", igual que el mock.
+function mapPrestamoRow(row) {
+  return {
+    id: row.id,
+    idLaptop: String(row.id_laptop_prestamo),
+    codigoEstudiante: row.codigo_unico_estudiante,
+    cedulaEncargado: row.cedula_encargado_prestamo,
+    fechaPrestamo: row.fecha_prestamo,
+    fechaDevolucion: row.fecha_devolucion,
+    estado: row.estado_prestamo,
+  };
+}
+
+async function fetchPrestamos(idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/prestamos?sede=${idSede}`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapPrestamoRow);
+}
+
+async function createPrestamo({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/prestamos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapPrestamoRow(await respuesta.json());
+}
+
+async function updatePrestamo(id, { fechaDevolucion, estado }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/prestamos/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fechaDevolucion, estado, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapPrestamoRow(await respuesta.json());
+}
+
+async function deletePrestamo(id, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/prestamos/${id}?sede=${idSede}`, { method: "DELETE" });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+}

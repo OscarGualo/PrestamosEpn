@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -6,6 +6,19 @@ document.addEventListener("DOMContentLoaded", () => {
     title: "Editar / Devolver préstamo",
     subtitle: `Actualizar préstamo — ${sede.nombreCorto}`,
   });
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (sede.id === "01") {
+    try {
+      [data.prestamos, data.laptops, data.encargados] = await Promise.all([
+        fetchPrestamos(sede.id),
+        fetchLaptops(sede.id),
+        fetchEncargados(sede.id),
+      ]);
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
 
   const tbody = document.getElementById("selectorTableBody");
   const searchInput = document.getElementById("buscarPrestamoInput");
@@ -77,7 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
     estadoSelect.value = "Inactivo";
   });
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const id = form.dataset.editingId;
@@ -91,6 +104,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     errorBox.classList.remove("visible");
+
+    if (sede.id === "01") {
+      try {
+        await updatePrestamo(id, { fechaDevolucion, estado }, sede.id);
+        window.location.href = "prestamos.html";
+      } catch (error) {
+        errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
+        errorBox.classList.add("visible");
+      }
+      return;
+    }
+
     actualizarPrestamo(data, id, { fechaDevolucion, estado });
     window.location.href = "prestamos.html";
   });

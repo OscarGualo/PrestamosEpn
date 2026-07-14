@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -6,6 +6,20 @@ document.addEventListener("DOMContentLoaded", () => {
     title: "Prestamos",
     subtitle: `Gestión de préstamos — ${sede.nombreCorto}`,
   });
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (sede.id === "01") {
+    try {
+      [data.prestamos, data.laptops, data.encargados] = await Promise.all([
+        fetchPrestamos(sede.id),
+        fetchLaptops(sede.id),
+        fetchEncargados(sede.id),
+      ]);
+      console.log("✅ Préstamos cargados desde la base de datos real de Orellana.");
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
 
   function nombreEncargado(cedula) {
     const enc = data.encargados.find((e) => e.cedula === cedula);

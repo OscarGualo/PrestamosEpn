@@ -17,6 +17,7 @@ const laptopsRouter = require("./routes/laptops.routes");
 const encargadosRouter = require("./routes/encargados.routes");
 const ayudantesRouter = require("./routes/ayudantes.routes");
 const estudiantesRouter = require("./routes/estudiantes.routes");
+const prestamosRouter = require("./routes/prestamos.routes");
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use("/api/laptops", laptopsRouter);
 app.use("/api/encargados", encargadosRouter);
 app.use("/api/ayudantes", ayudantesRouter);
 app.use("/api/estudiantes", estudiantesRouter);
+app.use("/api/prestamos", prestamosRouter);
 
 const PORT = process.env.PORT || 3000;
 
