@@ -34,9 +34,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     errorBox.classList.remove("visible");
 
-    if (sede.id === "02") {
+    if (sede.id === "01" || sede.id === "02") {
       try {
-        await createLaptop({ marca, modelo, procesador, ram, estado });
+        await createLaptop({ marca, modelo, procesador, ram, estado }, sede.id);
         window.location.href = "laptops.html";
       } catch (error) {
         errorText.textContent = `No se pudo crear la laptop: ${error.message}`;

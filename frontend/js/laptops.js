@@ -17,11 +17,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("inventarioTitulo").textContent = `Inventario Sede ${sede.nombreCorto}`;
 
-  // ----- Conexión real al backend (solo El Bosque tiene endpoint listo por ahora) -----
-  if (sede.id === "02") {
+  // ----- Conexión real al backend (Orellana y El Bosque ya tienen endpoint listo) -----
+  if (sede.id === "01" || sede.id === "02") {
     try {
-      data.laptops = await fetchLaptops();
-      console.log("✅ Laptops cargadas desde la base de datos real de El Bosque.");
+      data.laptops = await fetchLaptops(sede.id);
+      console.log(`✅ Laptops cargadas desde la base de datos real de ${sede.nombreCorto}.`);
     } catch (error) {
       console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
       // Si el backend no responde, data.laptops sigue con los datos mock como respaldo.

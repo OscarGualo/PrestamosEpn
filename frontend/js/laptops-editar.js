@@ -17,9 +17,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let laptops = data.laptops;
 
-  if (sede.id === "02") {
+  if (sede.id === "01" || sede.id === "02") {
     try {
-      laptops = await fetchLaptops();
+      laptops = await fetchLaptops(sede.id);
     } catch (error) {
       tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No se pudo conectar al backend: ${error.message}</td></tr>`;
       laptops = null;
@@ -101,9 +101,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     errorBox.classList.remove("visible");
 
-    if (sede.id === "02") {
+    if (sede.id === "01" || sede.id === "02") {
       try {
-        await updateLaptop(id, { marca, modelo, procesador, ram, estado });
+        await updateLaptop(id, { marca, modelo, procesador, ram, estado }, sede.id);
         window.location.href = "laptops.html";
       } catch (error) {
         errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;

@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -13,6 +13,13 @@ document.addEventListener("DOMContentLoaded", () => {
         El módulo de Ayudantes es exclusivo de la Sede Rubén Orellana.
       </div>`;
     return;
+  }
+
+  // ----- Conexión real al backend (Ayudantes solo existe en Orellana) -----
+  try {
+    [data.ayudantes, data.encargados] = await Promise.all([fetchAyudantes(sede.id), fetchEncargados(sede.id)]);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   function nombreEncargado(cedulaEncargado) {

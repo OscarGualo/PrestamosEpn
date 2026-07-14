@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
   const esOrellana = sede.id === "01";
@@ -7,6 +7,16 @@ document.addEventListener("DOMContentLoaded", () => {
     title: "Eliminar encargado",
     subtitle: `Actualizar registros — ${sede.nombreCorto}`,
   });
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (esOrellana) {
+    try {
+      data.encargados = await fetchEncargados(sede.id);
+      console.log("✅ Encargados cargados desde la base de datos real de Orellana.");
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
 
   const thead = document.getElementById("tablaHead");
   thead.innerHTML = esOrellana
@@ -18,6 +28,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const panelEmpty = document.getElementById("panelEmpty");
   const panelConfirmar = document.getElementById("panelConfirmar");
   const confirmarBtn = document.getElementById("confirmarBtn");
+  const deleteError = document.getElementById("deleteError");
+  const deleteErrorText = document.getElementById("deleteErrorText");
 
   let cedulaSeleccionada = null;
 
@@ -70,6 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ? `${enc.cedula} · ${enc.nivelTitulo} · $${enc.salario}`
       : `${enc.cedula} · ${enc.telefono || "sin teléfono"}`;
 
+    deleteError.classList.remove("visible");
     panelEmpty.style.display = "none";
     panelConfirmar.style.display = "block";
   }
@@ -78,12 +91,25 @@ document.addEventListener("DOMContentLoaded", () => {
     cedulaSeleccionada = null;
     panelConfirmar.style.display = "none";
     panelEmpty.style.display = "block";
+    deleteError.classList.remove("visible");
   }
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  confirmarBtn.addEventListener("click", () => {
+  confirmarBtn.addEventListener("click", async () => {
     if (!cedulaSeleccionada) return;
+
+    if (esOrellana) {
+      try {
+        await deleteEncargado(cedulaSeleccionada, sede.id);
+        window.location.href = "encargados.html";
+      } catch (error) {
+        deleteErrorText.textContent = `No se pudo eliminar el encargado: ${error.message}`;
+        deleteError.classList.add("visible");
+      }
+      return;
+    }
+
     eliminarEncargado(data, cedulaSeleccionada);
     window.location.href = "encargados.html";
   });

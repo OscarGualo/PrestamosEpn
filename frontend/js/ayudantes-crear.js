@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -13,6 +13,13 @@ document.addEventListener("DOMContentLoaded", () => {
         El módulo de Ayudantes es exclusivo de la Sede Rubén Orellana.
       </div>`;
     return;
+  }
+
+  // ----- Conexión real al backend (Ayudantes solo existe en Orellana) -----
+  try {
+    data.encargados = await fetchEncargados(sede.id);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   const encargadoSelect = document.getElementById("encargadoSelect");
@@ -31,7 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorBox = document.getElementById("formError");
   const errorText = document.getElementById("formErrorText");
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const cedula = document.getElementById("cedulaInput").value.trim();
@@ -62,7 +69,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     errorBox.classList.remove("visible");
-    crearAyudante(data, {
+
+    const nuevoAyudante = {
       cedula,
       cedulaEncargado,
       nombre,
@@ -71,13 +79,14 @@ document.addEventListener("DOMContentLoaded", () => {
       correo,
       costoHora: Number(costoHora),
       nivelTitulo,
-    });
-    window.location.href = "ayudantes.html";
+    };
+
+    try {
+      await createAyudante(nuevoAyudante, sede.id);
+      window.location.href = "ayudantes.html";
+    } catch (error) {
+      errorText.textContent = `No se pudo crear el ayudante: ${error.message}`;
+      errorBox.classList.add("visible");
+    }
   });
 });
-
-// Fase 1: agrega el ayudante al arreglo mock en memoria (se pierde al recargar).
-// Fase 2: reemplazar por fetch POST /api/ayudantes { cedula, cedulaEncargado, nombre, apellido, telefono, correo, costoHora, nivelTitulo }
-function crearAyudante(data, ayudante) {
-  data.ayudantes.push(ayudante);
-}

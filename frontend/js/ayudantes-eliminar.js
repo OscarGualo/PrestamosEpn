@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -15,6 +15,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
+  // ----- Conexión real al backend (Ayudantes solo existe en Orellana) -----
+  try {
+    [data.ayudantes, data.encargados] = await Promise.all([fetchAyudantes(sede.id), fetchEncargados(sede.id)]);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+  }
+
   function nombreEncargado(cedulaEncargado) {
     const enc = data.encargados.find((e) => e.cedula === cedulaEncargado);
     return enc ? `${enc.nombre} ${enc.apellido}` : "-";
@@ -25,6 +32,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const panelEmpty = document.getElementById("panelEmpty");
   const panelConfirmar = document.getElementById("panelConfirmar");
   const confirmarBtn = document.getElementById("confirmarBtn");
+  const deleteError = document.getElementById("deleteError");
+  const deleteErrorText = document.getElementById("deleteErrorText");
 
   let cedulaSeleccionada = null;
 
@@ -69,6 +78,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("confirmNombre").textContent = `${a.nombre} ${a.apellido}`;
     document.getElementById("confirmDetalle").textContent = `${a.cedula} · $${a.costoHora.toFixed(2)}/h · Encargado: ${nombreEncargado(a.cedulaEncargado)}`;
 
+    deleteError.classList.remove("visible");
     panelEmpty.style.display = "none";
     panelConfirmar.style.display = "block";
   }
@@ -77,14 +87,21 @@ document.addEventListener("DOMContentLoaded", () => {
     cedulaSeleccionada = null;
     panelConfirmar.style.display = "none";
     panelEmpty.style.display = "block";
+    deleteError.classList.remove("visible");
   }
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  confirmarBtn.addEventListener("click", () => {
+  confirmarBtn.addEventListener("click", async () => {
     if (!cedulaSeleccionada) return;
-    eliminarAyudante(data, cedulaSeleccionada);
-    window.location.href = "ayudantes.html";
+
+    try {
+      await deleteAyudante(cedulaSeleccionada, sede.id);
+      window.location.href = "ayudantes.html";
+    } catch (error) {
+      deleteErrorText.textContent = `No se pudo eliminar el ayudante: ${error.message}`;
+      deleteError.classList.add("visible");
+    }
   });
 
   searchInput.addEventListener("input", () => {
@@ -100,11 +117,3 @@ document.addEventListener("DOMContentLoaded", () => {
   const cedulaParam = new URLSearchParams(window.location.search).get("cedula");
   if (cedulaParam) seleccionarParaEliminar(cedulaParam);
 });
-
-// Fase 1: elimina del arreglo mock en memoria (se pierde al recargar).
-// Fase 2: reemplazar por fetch DELETE /api/ayudantes/:cedula
-function eliminarAyudante(data, cedula) {
-  const index = data.ayudantes.findIndex((a) => a.cedula === cedula);
-  if (index === -1) return;
-  data.ayudantes.splice(index, 1);
-}

@@ -14,9 +14,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let laptops = data.laptops;
 
-  if (sede.id === "02") {
+  if (sede.id === "01" || sede.id === "02") {
     try {
-      laptops = await fetchLaptops();
+      laptops = await fetchLaptops(sede.id);
     } catch (error) {
       tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No se pudo conectar al backend: ${error.message}</td></tr>`;
       laptops = null;

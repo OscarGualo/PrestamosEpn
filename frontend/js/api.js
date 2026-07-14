@@ -4,10 +4,11 @@
    Funciones que llaman al backend Express real (fetch),
    en vez de leer datos quemados de data-mock.js.
 
-   Por ahora solo El Bosque tiene backend/BD real listos.
-   Los demás módulos (Encargados, Ayudantes, Estudiantes,
-   Préstamos) se agregan siguiendo el mismo patrón cuando
-   el backend tenga esos endpoints listos.
+   Laptops tiene backend/BD real en ambos nodos (01 y 02).
+   Encargados tiene backend/BD real solo en Orellana (01).
+   Los demás módulos (Ayudantes, Estudiantes, Préstamos) se
+   agregan siguiendo el mismo patrón cuando el backend tenga
+   esos endpoints listos.
    =========================================== */
 
 const API_BASE_URL = "http://localhost:3000/api";
@@ -36,8 +37,8 @@ async function leerError(respuesta) {
  * Obtiene las laptops del nodo activo desde el backend real.
  * Reemplaza a: getMockSede(sede.id).laptops
  */
-async function fetchLaptops() {
-  const respuesta = await fetch(`${API_BASE_URL}/laptops`);
+async function fetchLaptops(idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/laptops?sede=${idSede}`);
 
   if (!respuesta.ok) {
     throw new Error(`Error del servidor: ${respuesta.status}`);
@@ -48,14 +49,14 @@ async function fetchLaptops() {
 }
 
 /**
- * Crea una laptop en el backend real (El Bosque).
+ * Crea una laptop en el backend real (nodo idSede).
  * disponibilidad e id_laptop los asigna el backend.
  */
-async function createLaptop({ marca, modelo, procesador, ram, estado }) {
+async function createLaptop({ marca, modelo, procesador, ram, estado }, idSede) {
   const respuesta = await fetch(`${API_BASE_URL}/laptops`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ marca, modelo, procesador, memoria_ram: ram, estado_fisico: estado }),
+    body: JSON.stringify({ marca, modelo, procesador, memoria_ram: ram, estado_fisico: estado, idSede }),
   });
 
   if (!respuesta.ok) {
@@ -66,14 +67,14 @@ async function createLaptop({ marca, modelo, procesador, ram, estado }) {
 }
 
 /**
- * Actualiza una laptop existente en el backend real (El Bosque).
+ * Actualiza una laptop existente en el backend real (nodo idSede).
  * No permite cambiar disponibilidad desde aquí (la controla el flujo de préstamos).
  */
-async function updateLaptop(id, { marca, modelo, procesador, ram, estado }) {
+async function updateLaptop(id, { marca, modelo, procesador, ram, estado }, idSede) {
   const respuesta = await fetch(`${API_BASE_URL}/laptops/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ marca, modelo, procesador, memoria_ram: ram, estado_fisico: estado }),
+    body: JSON.stringify({ marca, modelo, procesador, memoria_ram: ram, estado_fisico: estado, idSede }),
   });
 
   if (!respuesta.ok) {
@@ -84,11 +85,131 @@ async function updateLaptop(id, { marca, modelo, procesador, ram, estado }) {
 }
 
 /**
- * Elimina una laptop del backend real (El Bosque).
+ * Elimina una laptop del backend real (nodo idSede).
  * El backend rechaza el borrado si la laptop está prestada (ocupada).
  */
-async function deleteLaptop(id) {
-  const respuesta = await fetch(`${API_BASE_URL}/laptops/${id}`, { method: "DELETE" });
+async function deleteLaptop(id, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/laptops/${id}?sede=${idSede}`, { method: "DELETE" });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+}
+
+// Adapta el resultado del JOIN Encargado_General_01 + Encargado_Administrativo.
+function mapEncargadoRow(row) {
+  return {
+    cedula: row.cedula_encargado,
+    nombre: row.nombre_encargado,
+    apellido: row.apellido_encargado,
+    telefono: row.telefono_encargado,
+    correo: row.correo_encargado,
+    nivelTitulo: row.nivel_titulo_encargado,
+    salario: row.salario,
+  };
+}
+
+async function fetchEncargados(idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/encargados?sede=${idSede}`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapEncargadoRow);
+}
+
+async function createEncargado({ cedula, nombre, apellido, telefono, correo, nivelTitulo, salario }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/encargados`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cedula, nombre, apellido, telefono, correo, nivelTitulo, salario, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapEncargadoRow(await respuesta.json());
+}
+
+async function updateEncargado(cedula, { nombre, apellido, telefono, correo, nivelTitulo, salario }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/encargados/${cedula}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombre, apellido, telefono, correo, nivelTitulo, salario, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapEncargadoRow(await respuesta.json());
+}
+
+async function deleteEncargado(cedula, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/encargados/${cedula}?sede=${idSede}`, { method: "DELETE" });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+}
+
+function mapAyudanteRow(row) {
+  return {
+    cedula: row.cedula_ayudante,
+    cedulaEncargado: row.cedula_encargado,
+    nombre: row.nombre_ayudante,
+    apellido: row.apellido_ayudante,
+    telefono: row.telefono_ayudante,
+    correo: row.correo_ayudante,
+    costoHora: Number(row.costo_hora),
+    nivelTitulo: row.nivel_titulo_ayudante,
+  };
+}
+
+async function fetchAyudantes(idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/ayudantes?sede=${idSede}`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapAyudanteRow);
+}
+
+async function createAyudante({ cedula, cedulaEncargado, nombre, apellido, telefono, correo, costoHora, nivelTitulo }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/ayudantes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cedula, cedulaEncargado, nombre, apellido, telefono, correo, costoHora, nivelTitulo, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapAyudanteRow(await respuesta.json());
+}
+
+async function updateAyudante(cedula, { cedulaEncargado, nombre, apellido, telefono, correo, costoHora, nivelTitulo }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/ayudantes/${cedula}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cedulaEncargado, nombre, apellido, telefono, correo, costoHora, nivelTitulo, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapAyudanteRow(await respuesta.json());
+}
+
+async function deleteAyudante(cedula, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/ayudantes/${cedula}?sede=${idSede}`, { method: "DELETE" });
 
   if (!respuesta.ok) {
     throw new Error(await leerError(respuesta));

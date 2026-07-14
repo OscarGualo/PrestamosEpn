@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
   const esOrellana = sede.id === "01";
@@ -7,6 +7,16 @@ document.addEventListener("DOMContentLoaded", () => {
     title: "Detalle encargado",
     subtitle: `Consultar registro — ${sede.nombreCorto}`,
   });
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (esOrellana) {
+    try {
+      data.encargados = await fetchEncargados(sede.id);
+      console.log("✅ Encargados cargados desde la base de datos real de Orellana.");
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
 
   document.getElementById("adminRows").style.display = esOrellana ? "block" : "none";
   document.getElementById("adminNotice").style.display = esOrellana ? "none" : "block";

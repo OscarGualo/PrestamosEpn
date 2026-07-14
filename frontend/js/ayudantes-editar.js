@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -13,6 +13,13 @@ document.addEventListener("DOMContentLoaded", () => {
         El módulo de Ayudantes es exclusivo de la Sede Rubén Orellana.
       </div>`;
     return;
+  }
+
+  // ----- Conexión real al backend (Ayudantes solo existe en Orellana) -----
+  try {
+    [data.ayudantes, data.encargados] = await Promise.all([fetchAyudantes(sede.id), fetchEncargados(sede.id)]);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   const encargadoSelect = document.getElementById("encargadoSelect");
@@ -89,7 +96,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const cedula = form.dataset.editingCedula;
@@ -108,7 +115,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     errorBox.classList.remove("visible");
-    actualizarAyudante(data, cedula, {
+
+    const cambios = {
       nombre,
       apellido,
       correo,
@@ -116,8 +124,15 @@ document.addEventListener("DOMContentLoaded", () => {
       costoHora: Number(costoHora),
       nivelTitulo,
       cedulaEncargado,
-    });
-    window.location.href = "ayudantes.html";
+    };
+
+    try {
+      await updateAyudante(cedula, cambios, sede.id);
+      window.location.href = "ayudantes.html";
+    } catch (error) {
+      errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
+      errorBox.classList.add("visible");
+    }
   });
 
   searchInput.addEventListener("input", () => {
@@ -133,11 +148,3 @@ document.addEventListener("DOMContentLoaded", () => {
   const cedulaParam = new URLSearchParams(window.location.search).get("cedula");
   if (cedulaParam) seleccionarAyudante(cedulaParam);
 });
-
-// Fase 1: muta el arreglo mock en memoria (se pierde al recargar).
-// Fase 2: reemplazar por fetch PUT /api/ayudantes/:cedula
-function actualizarAyudante(data, cedula, cambios) {
-  const a = data.ayudantes.find((x) => x.cedula === cedula);
-  if (!a) return;
-  Object.assign(a, cambios);
-}

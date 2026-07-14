@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
 
@@ -10,6 +10,14 @@ document.addEventListener("DOMContentLoaded", () => {
   if (sede.id !== "01") {
     mostrarSoloOrellana();
     return;
+  }
+
+  // ----- Conexión real al backend (Ayudantes solo existe en Orellana) -----
+  try {
+    [data.ayudantes, data.encargados] = await Promise.all([fetchAyudantes(sede.id), fetchEncargados(sede.id)]);
+    console.log("✅ Ayudantes cargados desde la base de datos real de Orellana.");
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   document.getElementById("statTotal").textContent = data.ayudantes.length;

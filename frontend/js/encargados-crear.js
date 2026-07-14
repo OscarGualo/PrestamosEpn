@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
   const esOrellana = sede.id === "01";
@@ -23,7 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const errorBox = document.getElementById("formError");
   const errorText = document.getElementById("formErrorText");
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const cedula = document.getElementById("cedulaInput").value.trim();
@@ -68,6 +68,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     errorBox.classList.remove("visible");
+
+    if (esOrellana) {
+      try {
+        await createEncargado(nuevoEncargado, sede.id);
+        window.location.href = "encargados.html";
+      } catch (error) {
+        errorText.textContent = `No se pudo crear el encargado: ${error.message}`;
+        errorBox.classList.add("visible");
+      }
+      return;
+    }
+
     crearEncargado(data, nuevoEncargado);
     window.location.href = "encargados.html";
   });

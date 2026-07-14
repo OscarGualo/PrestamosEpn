@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
   const esOrellana = sede.id === "01";
@@ -7,6 +7,16 @@ document.addEventListener("DOMContentLoaded", () => {
     title: "Editar encargado",
     subtitle: `Actualizar registro — ${sede.nombreCorto}`,
   });
+
+  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
+  if (esOrellana) {
+    try {
+      data.encargados = await fetchEncargados(sede.id);
+      console.log("✅ Encargados cargados desde la base de datos real de Orellana.");
+    } catch (error) {
+      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+    }
+  }
 
   if (!esOrellana) {
     document.getElementById("camposAdminOrellana").style.display = "none";
@@ -82,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const cedula = form.dataset.editingCedula;
@@ -115,6 +125,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     errorBox.classList.remove("visible");
+
+    if (esOrellana) {
+      try {
+        await updateEncargado(cedula, cambios, sede.id);
+        window.location.href = "encargados.html";
+      } catch (error) {
+        errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
+        errorBox.classList.add("visible");
+      }
+      return;
+    }
+
     actualizarEncargado(data, cedula, cambios);
     window.location.href = "encargados.html";
   });
