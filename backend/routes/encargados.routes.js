@@ -123,6 +123,59 @@ router.get("/", async (req, res) => {
   }
 });
 
+// ----- Registro administrativo global (solo Orellana, solo lectura) -----
+// Orellana tiene "custodia de datos detallados de todos los encargados" según
+// el documento de diseño, pero el GET "/" normal nunca cumple ese rol del
+// todo: usa INNER JOIN contra la tabla General de cada sede, así que
+// cualquier fila de Encargado_Administrativo sin contraparte en ninguna
+// Encargado_General_XX (p. ej. por una compensación fallida, ver DELETE de
+// sede "02" más abajo) queda invisible en cualquier pantalla. Esta ruta lee
+// Encargado_Administrativo directamente (sin JOIN) y determina la sede de
+// cada cédula cruzando, en código, contra Encargado_General_01 (Orellana) y
+// Encargado_General_02 (El Bosque) por separado — no hay un JOIN SQL real
+// posible entre dos bases distintas. Si una cédula no aparece en ninguna de
+// las dos, se expone id_sede_encargado: null en vez de ocultarla: ese es
+// justamente el caso de inconsistencia que esta vista de auditoría existe
+// para detectar.
+router.get("/administrativo-global", async (req, res) => {
+  try {
+    const poolOrellana = await getPoolForSede("01");
+    const administrativos = await poolOrellana.request().query(`
+      SELECT cedula_encargado, correo_encargado, nivel_titulo_encargado, salario
+      FROM Encargado_Administrativo
+    `);
+
+    if (administrativos.recordset.length === 0) {
+      return res.json([]);
+    }
+
+    const generalesOrellana = await poolOrellana.request().query(`
+      SELECT cedula_encargado, id_sede_encargado FROM Encargado_General_01
+    `);
+
+    const poolElBosque = await getPoolForSede("02");
+    const generalesElBosque = await poolElBosque.request().query(`
+      SELECT cedula_encargado, id_sede_encargado FROM Encargado_General_02
+    `);
+
+    const sedePorCedula = new Map();
+    generalesOrellana.recordset.forEach((fila) => sedePorCedula.set(fila.cedula_encargado, fila.id_sede_encargado));
+    generalesElBosque.recordset.forEach((fila) => sedePorCedula.set(fila.cedula_encargado, fila.id_sede_encargado));
+
+    res.json(
+      administrativos.recordset.map((fila) => ({
+        cedula_encargado: fila.cedula_encargado,
+        correo_encargado: fila.correo_encargado,
+        nivel_titulo_encargado: fila.nivel_titulo_encargado,
+        salario: fila.salario,
+        id_sede_encargado: sedePorCedula.get(fila.cedula_encargado) ?? null,
+      }))
+    );
+  } catch (error) {
+    manejarError(res, "Error en GET /api/encargados/administrativo-global:", error);
+  }
+});
+
 // ----- Crear encargado -----
 // Sede "01" (Orellana): una sola transacción local (Administrativo + General_01).
 // Sede "02" (El Bosque): dos escrituras en bases distintas, con compensación
