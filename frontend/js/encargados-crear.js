@@ -8,6 +8,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Registrar encargado — ${sede.nombreCorto}`,
   });
 
+  // El tab "Datos Administrativos" es exclusivo de Orellana.
+  if (!esOrellana) {
+    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
+  }
+
   document.getElementById("sedeBox").textContent = `${sede.id} — ${sede.nombreCorto}`;
 
   // correo/nivel/salario se piden SIEMPRE (ambas sedes): sin importar dónde

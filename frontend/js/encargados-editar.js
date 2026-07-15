@@ -8,6 +8,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Actualizar registro — ${sede.nombreCorto}`,
   });
 
+  // El tab "Datos Administrativos" es exclusivo de Orellana.
+  if (!esOrellana) {
+    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
+  }
+
   // ----- Conexión real al backend (ambas sedes) -----
   try {
     data.encargados = await fetchEncargados(sede.id);

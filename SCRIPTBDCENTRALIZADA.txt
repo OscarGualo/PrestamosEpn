@@ -1,0 +1,147 @@
+CREATE DATABASE GestionPrestamosEPN;
+GO
+
+USE GestionPrestamosEPN;
+GO
+-- tabla sede 
+CREATE TABLE Sede (
+    id_sede CHAR(2) NOT NULL,
+    nombre_sede VARCHAR(100) NOT NULL,
+    ciudad VARCHAR(100) NOT NULL,
+    direccion VARCHAR(150) NOT NULL,
+
+    CONSTRAINT PK_Sede PRIMARY KEY (id_sede)
+);
+GO
+
+-- tabla laptop
+CREATE TABLE Laptop (
+    id_laptop INT IDENTITY(1,1) NOT NULL,
+    marca VARCHAR(50) NOT NULL,
+    modelo VARCHAR(50) NOT NULL,
+    memoria_ram VARCHAR(20) NOT NULL,
+    procesador VARCHAR(100) NOT NULL,
+    disponibilidad VARCHAR(20) NOT NULL,
+    estado_fisico VARCHAR(20) NOT NULL,
+    id_sede_laptop CHAR(2) NOT NULL,
+
+    CONSTRAINT PK_Laptop PRIMARY KEY (id_laptop),
+
+    CONSTRAINT FK_Laptop_Sede 
+        FOREIGN KEY (id_sede_laptop) 
+        REFERENCES Sede(id_sede),
+
+    CONSTRAINT CK_Laptop_Disponibilidad 
+        CHECK (disponibilidad IN ('Disponible', 'Ocupado')),
+
+    CONSTRAINT CK_Laptop_EstadoFisico 
+        CHECK (estado_fisico IN ('Bueno', 'Regular', 'Malo'))
+);
+GO
+
+
+-- tabla encargado
+CREATE TABLE Encargado (
+    cedula_encargado VARCHAR(10) NOT NULL,
+    nombre_encargado VARCHAR(50) NOT NULL,
+    apellido_encargado VARCHAR(50) NOT NULL,
+    telefono_encargado VARCHAR(15) NOT NULL,
+    correo_encargado VARCHAR(100) NOT NULL,
+    nivel_titulo_encargado VARCHAR(50) NOT NULL,
+    salario DECIMAL(10,2) NOT NULL,
+    id_sede_encargado CHAR(2) NOT NULL,
+
+    CONSTRAINT PK_Encargado PRIMARY KEY (cedula_encargado),
+
+    CONSTRAINT FK_Encargado_Sede 
+        FOREIGN KEY (id_sede_encargado) 
+        REFERENCES Sede(id_sede),
+
+    CONSTRAINT CK_Encargado_NivelTitulo 
+        CHECK (nivel_titulo_encargado IN ('Tercer nivel', 'Cuarto nivel', 'Quinto nivel')),
+
+    CONSTRAINT CK_Encargado_Salario 
+        CHECK (salario > 482)
+);
+GO
+
+
+-- tabla ayudante
+CREATE TABLE Ayudante (
+    cedula_ayudante VARCHAR(10) NOT NULL,
+    nombre_ayudante VARCHAR(50) NOT NULL,
+    apellido_ayudante VARCHAR(50) NOT NULL,
+    telefono_ayudante VARCHAR(15) NOT NULL,
+    correo_ayudante VARCHAR(100) NOT NULL,
+    nivel_titulo_ayudante VARCHAR(50) NOT NULL,
+    costo_hora DECIMAL(10,2) NOT NULL,
+    cedula_encargado VARCHAR(10) NOT NULL,
+
+    CONSTRAINT PK_Ayudante PRIMARY KEY (cedula_ayudante),
+
+    CONSTRAINT FK_Ayudante_Encargado
+        FOREIGN KEY (cedula_encargado)
+        REFERENCES Encargado(cedula_encargado),
+
+    CONSTRAINT CK_Ayudante_NivelTitulo
+        CHECK (nivel_titulo_ayudante IN ('Tercer nivel', 'Cuarto nivel', 'Quinto nivel')),
+
+    CONSTRAINT CK_Ayudante_CostoHora
+        CHECK (costo_hora > 0),
+
+    CONSTRAINT CK_Ayudante_NoMismoEncargado
+        CHECK (cedula_ayudante <> cedula_encargado)
+        
+);
+GO
+
+
+-- tabla estudiante
+CREATE TABLE Estudiante (
+    codigo_unico VARCHAR(20) NOT NULL,
+    cedula_estudiante VARCHAR(10) NOT NULL,
+    nombre_estudiante VARCHAR(50) NOT NULL,
+    apellido_estudiante VARCHAR(50) NOT NULL,
+    correo_institucional VARCHAR(100) NOT NULL,
+    carrera VARCHAR(100) NOT NULL,
+
+    CONSTRAINT PK_Estudiante PRIMARY KEY (codigo_unico),
+
+    CONSTRAINT AK_Estudiante_Cedula 
+        UNIQUE (cedula_estudiante)
+);
+GO
+
+
+-- tabla prestamo
+CREATE TABLE Prestamo (
+    id_laptop_prestamo INT NOT NULL,
+    nro_prestamo INT NOT NULL,
+    fecha_prestamo DATE NOT NULL,
+    fecha_devolucion DATE NULL,
+    estado_prestamo VARCHAR(20) NOT NULL,
+    codigo_unico_estudiante VARCHAR(20) NOT NULL,
+    cedula_encargado_prestamo VARCHAR(10) NOT NULL,
+
+    CONSTRAINT PK_Prestamo 
+        PRIMARY KEY (id_laptop_prestamo, nro_prestamo),
+
+    CONSTRAINT FK_Prestamo_Laptop 
+        FOREIGN KEY (id_laptop_prestamo) 
+        REFERENCES Laptop(id_laptop),
+
+    CONSTRAINT FK_Prestamo_Estudiante 
+        FOREIGN KEY (codigo_unico_estudiante) 
+        REFERENCES Estudiante(codigo_unico),
+
+    CONSTRAINT FK_Prestamo_Encargado 
+        FOREIGN KEY (cedula_encargado_prestamo) 
+        REFERENCES Encargado(cedula_encargado),
+
+    CONSTRAINT CK_Prestamo_Estado 
+        CHECK (estado_prestamo IN ('Activo', 'Inactivo')),
+
+    CONSTRAINT CK_Prestamo_Fechas 
+        CHECK (fecha_devolucion IS NULL OR fecha_devolucion >= fecha_prestamo)
+);
+GO

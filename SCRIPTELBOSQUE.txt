@@ -1,0 +1,222 @@
+****** Objeto: Database [ElBosque] Fecha de script: 13/07/2026 15:39:44 ******/
+CREATE DATABASE [ElBosque]
+ CONTAINMENT = NONE
+ ON  PRIMARY 
+( NAME = N'ElBosque', FILENAME = N'C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\DATA\ElBosque.mdf' , SIZE = 8192KB , MAXSIZE = UNLIMITED, FILEGROWTH = 65536KB )
+ LOG ON 
+( NAME = N'ElBosque_log', FILENAME = N'C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\DATA\ElBosque_log.ldf' , SIZE = 8192KB , MAXSIZE = 2048GB , FILEGROWTH = 65536KB )
+ WITH CATALOG_COLLATION = DATABASE_DEFAULT, LEDGER = OFF
+GO
+ALTER DATABASE [ElBosque] SET COMPATIBILITY_LEVEL = 160
+GO
+IF (1 = FULLTEXTSERVICEPROPERTY('IsFullTextInstalled'))
+begin
+EXEC [ElBosque].[dbo].[sp_fulltext_database] @action = 'enable'
+end
+GO
+ALTER DATABASE [ElBosque] SET ANSI_NULL_DEFAULT OFF 
+GO
+ALTER DATABASE [ElBosque] SET ANSI_NULLS OFF 
+GO
+ALTER DATABASE [ElBosque] SET ANSI_PADDING OFF 
+GO
+ALTER DATABASE [ElBosque] SET ANSI_WARNINGS OFF 
+GO
+ALTER DATABASE [ElBosque] SET ARITHABORT OFF 
+GO
+ALTER DATABASE [ElBosque] SET AUTO_CLOSE OFF 
+GO
+ALTER DATABASE [ElBosque] SET AUTO_SHRINK OFF 
+GO
+ALTER DATABASE [ElBosque] SET AUTO_UPDATE_STATISTICS ON 
+GO
+ALTER DATABASE [ElBosque] SET CURSOR_CLOSE_ON_COMMIT OFF 
+GO
+ALTER DATABASE [ElBosque] SET CURSOR_DEFAULT  GLOBAL 
+GO
+ALTER DATABASE [ElBosque] SET CONCAT_NULL_YIELDS_NULL OFF 
+GO
+ALTER DATABASE [ElBosque] SET NUMERIC_ROUNDABORT OFF 
+GO
+ALTER DATABASE [ElBosque] SET QUOTED_IDENTIFIER OFF 
+GO
+ALTER DATABASE [ElBosque] SET RECURSIVE_TRIGGERS OFF 
+GO
+ALTER DATABASE [ElBosque] SET  ENABLE_BROKER 
+GO
+ALTER DATABASE [ElBosque] SET AUTO_UPDATE_STATISTICS_ASYNC OFF 
+GO
+ALTER DATABASE [ElBosque] SET DATE_CORRELATION_OPTIMIZATION OFF 
+GO
+ALTER DATABASE [ElBosque] SET TRUSTWORTHY OFF 
+GO
+ALTER DATABASE [ElBosque] SET ALLOW_SNAPSHOT_ISOLATION OFF 
+GO
+ALTER DATABASE [ElBosque] SET PARAMETERIZATION SIMPLE 
+GO
+ALTER DATABASE [ElBosque] SET READ_COMMITTED_SNAPSHOT OFF 
+GO
+ALTER DATABASE [ElBosque] SET HONOR_BROKER_PRIORITY OFF 
+GO
+ALTER DATABASE [ElBosque] SET RECOVERY FULL 
+GO
+ALTER DATABASE [ElBosque] SET  MULTI_USER 
+GO
+ALTER DATABASE [ElBosque] SET PAGE_VERIFY CHECKSUM  
+GO
+ALTER DATABASE [ElBosque] SET DB_CHAINING OFF 
+GO
+ALTER DATABASE [ElBosque] SET FILESTREAM( NON_TRANSACTED_ACCESS = OFF ) 
+GO
+ALTER DATABASE [ElBosque] SET TARGET_RECOVERY_TIME = 60 SECONDS 
+GO
+ALTER DATABASE [ElBosque] SET DELAYED_DURABILITY = DISABLED 
+GO
+ALTER DATABASE [ElBosque] SET ACCELERATED_DATABASE_RECOVERY = OFF  
+GO
+EXEC sys.sp_db_vardecimal_storage_format N'ElBosque', N'ON'
+GO
+ALTER DATABASE [ElBosque] SET QUERY_STORE = ON
+GO
+ALTER DATABASE [ElBosque] SET QUERY_STORE (OPERATION_MODE = READ_WRITE, CLEANUP_POLICY = (STALE_QUERY_THRESHOLD_DAYS = 30), DATA_FLUSH_INTERVAL_SECONDS = 900, INTERVAL_LENGTH_MINUTES = 60, MAX_STORAGE_SIZE_MB = 1000, QUERY_CAPTURE_MODE = AUTO, SIZE_BASED_CLEANUP_MODE = AUTO, MAX_PLANS_PER_QUERY = 200, WAIT_STATS_CAPTURE_MODE = ON)
+GO
+USE [ElBosque]
+GO
+/****** Objeto: Table [dbo].[Encargado_General_02] Fecha de script: 13/07/2026 15:39:44 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Encargado_General_02](
+	[cedula_encargado] [varchar](10) NOT NULL,
+	[nombre_encargado] [varchar](50) NOT NULL,
+	[apellido_encargado] [varchar](50) NOT NULL,
+	[telefono_encargado] [varchar](15) NOT NULL,
+	[id_sede_encargado] [char](2) NOT NULL,
+ CONSTRAINT [pk_cedula_idsede] PRIMARY KEY CLUSTERED 
+(
+	[cedula_encargado] ASC,
+	[id_sede_encargado] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Objeto: Table [dbo].[Estudiante_General] Fecha de script: 13/07/2026 15:39:44 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Estudiante_General](
+	[codigo_unico] [varchar](20) NOT NULL,
+	[nombre_estudiante] [varchar](50) NOT NULL,
+	[apellido_estudiante] [varchar](50) NOT NULL,
+	[correo_institucional] [varchar](50) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[codigo_unico] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Objeto: Table [dbo].[Laptop_02] Fecha de script: 13/07/2026 15:39:44 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Laptop_02](
+	[id_laptop] [int] NOT NULL,
+	[marca] [varchar](50) NOT NULL,
+	[modelo] [varchar](50) NOT NULL,
+	[memoria_ram] [varchar](20) NOT NULL,
+	[procesador] [varchar](100) NOT NULL,
+	[disponibilidad] [varchar](20) NOT NULL,
+	[estado_fisico] [varchar](20) NOT NULL,
+	[id_sede_laptop] [char](2) NOT NULL,
+ CONSTRAINT [pk_idlaptop_idsede] PRIMARY KEY CLUSTERED 
+(
+	[id_laptop] ASC,
+	[id_sede_laptop] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Objeto: Table [dbo].[Prestamo_02] Fecha de script: 13/07/2026 15:39:44 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Prestamo_02](
+	[id_laptop_prestamo] [int] NOT NULL,
+	[nro_prestamo] [int] NOT NULL,
+	[id_sede_laptop] [char](2) NOT NULL,
+	[fecha_prestamo] [date] NOT NULL,
+	[fecha_devolucion] [date] NULL,
+	[estado_prestamo] [varchar](20) NOT NULL,
+	[codigo_unico_estudiante] [varchar](20) NOT NULL,
+	[cedula_encargado_prestamo] [varchar](10) NOT NULL,
+ CONSTRAINT [pk_idlaptopprest_nroprest_idsede] PRIMARY KEY CLUSTERED 
+(
+	[id_laptop_prestamo] ASC,
+	[nro_prestamo] ASC,
+	[id_sede_laptop] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Objeto: Table [dbo].[Sede] Fecha de script: 13/07/2026 15:39:44 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Sede](
+	[id_sede] [char](2) NOT NULL,
+	[nombre_sede] [varchar](20) NOT NULL,
+	[ciudad] [varchar](20) NOT NULL,
+	[direccion] [varchar](20) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[id_sede] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+ALTER TABLE [dbo].[Encargado_General_02]  WITH CHECK ADD  CONSTRAINT [fk_idsede_encgeneral02] FOREIGN KEY([id_sede_encargado])
+REFERENCES [dbo].[Sede] ([id_sede])
+GO
+ALTER TABLE [dbo].[Encargado_General_02] CHECK CONSTRAINT [fk_idsede_encgeneral02]
+GO
+ALTER TABLE [dbo].[Laptop_02]  WITH CHECK ADD  CONSTRAINT [fk_idsede_laptop02] FOREIGN KEY([id_sede_laptop])
+REFERENCES [dbo].[Sede] ([id_sede])
+GO
+ALTER TABLE [dbo].[Laptop_02] CHECK CONSTRAINT [fk_idsede_laptop02]
+GO
+ALTER TABLE [dbo].[Prestamo_02]  WITH CHECK ADD  CONSTRAINT [fk_prestamo02_encgeneral02] FOREIGN KEY([cedula_encargado_prestamo], [id_sede_laptop])
+REFERENCES [dbo].[Encargado_General_02] ([cedula_encargado], [id_sede_encargado])
+GO
+ALTER TABLE [dbo].[Prestamo_02] CHECK CONSTRAINT [fk_prestamo02_encgeneral02]
+GO
+ALTER TABLE [dbo].[Prestamo_02]  WITH CHECK ADD  CONSTRAINT [fk_prestamo02_estudiante] FOREIGN KEY([codigo_unico_estudiante])
+REFERENCES [dbo].[Estudiante_General] ([codigo_unico])
+GO
+ALTER TABLE [dbo].[Prestamo_02] CHECK CONSTRAINT [fk_prestamo02_estudiante]
+GO
+ALTER TABLE [dbo].[Prestamo_02]  WITH CHECK ADD  CONSTRAINT [fk_prestamo02_laptop02] FOREIGN KEY([id_laptop_prestamo], [id_sede_laptop])
+REFERENCES [dbo].[Laptop_02] ([id_laptop], [id_sede_laptop])
+GO
+ALTER TABLE [dbo].[Prestamo_02] CHECK CONSTRAINT [fk_prestamo02_laptop02]
+GO
+ALTER TABLE [dbo].[Encargado_General_02]  WITH CHECK ADD  CONSTRAINT [ck_encgeneral02_sede] CHECK  (([id_sede_encargado]='02'))
+GO
+ALTER TABLE [dbo].[Encargado_General_02] CHECK CONSTRAINT [ck_encgeneral02_sede]
+GO
+ALTER TABLE [dbo].[Laptop_02]  WITH CHECK ADD  CONSTRAINT [ck_laptop02_disponibilidad] CHECK  (([disponibilidad]='Ocupado' OR [disponibilidad]='Disponible'))
+GO
+ALTER TABLE [dbo].[Laptop_02] CHECK CONSTRAINT [ck_laptop02_disponibilidad]
+GO
+ALTER TABLE [dbo].[Laptop_02]  WITH CHECK ADD  CONSTRAINT [ck_laptop02_estadofisico] CHECK  (([estado_fisico]='Malo' OR [estado_fisico]='Regular' OR [estado_fisico]='Bueno'))
+GO
+ALTER TABLE [dbo].[Laptop_02] CHECK CONSTRAINT [ck_laptop02_estadofisico]
+GO
+ALTER TABLE [dbo].[Laptop_02]  WITH CHECK ADD  CONSTRAINT [ck_laptop02_sede] CHECK  (([id_sede_laptop]='02'))
+GO
+ALTER TABLE [dbo].[Laptop_02] CHECK CONSTRAINT [ck_laptop02_sede]
+GO
+USE [master]
+GO
+ALTER DATABASE [ElBosque] SET  READ_WRITE 
+GO

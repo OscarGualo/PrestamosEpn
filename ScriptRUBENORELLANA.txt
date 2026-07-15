@@ -1,0 +1,345 @@
+/* 
+                            SCRIPT NODO RUBEN ORELLANA GRUPO 9
+•	Gualotuña Oscar
+•	Vinueza Gabriel
+•	Yupanqui Vanesa
+*/
+/*========================================================*/
+/*  FRAGMENTACION VERTICAL                              */
+/*========================================================*/
+/*--------------------------------------------------------*/
+/* TABLA ESTUDIANTE_CONFIDENCIAL                          */
+/* Fragmentacion vertical de Estudiante                   */
+/* Solo existe en Ruben Orellana por datos sensibles      */
+/*--------------------------------------------------------*/
+
+create database RubenOrellana
+use RubenOrellana
+CREATE TABLE [dbo].[Sede](
+	[id_sede] [char](2) NOT NULL,
+	[nombre_sede] [varchar](20) NOT NULL,
+	[ciudad] [varchar](20) NOT NULL,
+	[direccion] [varchar](20) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[id_sede] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+
+CREATE TABLE [dbo].[Estudiante_General](
+	[codigo_unico] [varchar](20) NOT NULL,
+	[nombre_estudiante] [varchar](50) NOT NULL,
+	[apellido_estudiante] [varchar](50) NOT NULL,
+	[correo_institucional] [varchar](50) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[codigo_unico] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+CREATE TABLE Estudiante_Confidencial
+(
+    codigo_unico VARCHAR(20) NOT NULL,
+    cedula_estudiante VARCHAR(10) NOT NULL,
+    carrera VARCHAR(100) NOT NULL
+);
+GO
+ALTER TABLE Estudiante_Confidencial ADD CONSTRAINT
+pk_estudiante_confidencial PRIMARY KEY (codigo_unico);
+GO
+ALTER TABLE Estudiante_Confidencial ADD CONSTRAINT
+ak_estudiante_confidencial_cedula UNIQUE (cedula_estudiante);
+GO
+ALTER TABLE Estudiante_Confidencial ADD CONSTRAINT
+fk_est_conf_est_gen FOREIGN KEY (codigo_unico)
+REFERENCES Estudiante_General(codigo_unico);
+
+
+
+
+/*--------------------------------------------------------*/
+/* TABLA ENCARGADO_ADMINISTRATIVO                         */
+/* Fragmentacion vertical de Encargado                    */
+/* Ruben Orellana guarda los datos administrativos de      */
+/* todos los encargados del sistema                       */
+/*--------------------------------------------------------*/
+
+CREATE TABLE Encargado_Administrativo
+(
+    cedula_encargado VARCHAR(10) NOT NULL,
+    correo_encargado VARCHAR(100) NOT NULL,
+    nivel_titulo_encargado VARCHAR(50) NOT NULL,
+    salario DECIMAL(10,2) NOT NULL
+);
+GO
+
+ALTER TABLE Encargado_Administrativo ADD CONSTRAINT
+pk_encargado_administrativo PRIMARY KEY (cedula_encargado);
+GO
+
+ALTER TABLE Encargado_Administrativo ADD CONSTRAINT
+ck_encargado_admin_nivel_titulo
+CHECK (nivel_titulo_encargado IN ('Tercer nivel', 'Cuarto nivel', 'Quinto nivel'));
+GO
+
+ALTER TABLE Encargado_Administrativo ADD CONSTRAINT
+ck_encargado_admin_salario
+CHECK (salario > 482);
+GO
+
+
+
+/*========================================================*/
+/* 3. FRAGMENTACION HORIZONTAL PRIMARIA                   */
+/*========================================================*/
+
+
+/*--------------------------------------------------------*/
+/* TABLA LAPTOP_01                                        */
+/* Fragmentacion horizontal primaria de Laptop            */
+/* Condicion: id_sede_laptop = '01'                       */
+/*--------------------------------------------------------*/
+
+CREATE TABLE Laptop_01
+(
+    id_laptop INT NOT NULL,
+    marca VARCHAR(50) NOT NULL,
+    modelo VARCHAR(50) NOT NULL,
+    memoria_ram VARCHAR(20) NOT NULL,
+    procesador VARCHAR(100) NOT NULL,
+    disponibilidad VARCHAR(20) NOT NULL,
+    estado_fisico VARCHAR(20) NOT NULL,
+    id_sede_laptop CHAR(2) NOT NULL
+);
+GO
+
+ALTER TABLE Laptop_01 ADD CONSTRAINT
+pk_laptop_01 PRIMARY KEY (id_laptop, id_sede_laptop);
+GO
+
+ALTER TABLE Laptop_01 ADD CONSTRAINT
+fk_laptop01_sede FOREIGN KEY (id_sede_laptop)
+REFERENCES Sede(id_sede);
+GO
+
+ALTER TABLE Laptop_01 ADD CONSTRAINT
+ck_laptop01_disponibilidad
+CHECK (disponibilidad IN ('Disponible', 'Ocupado'));
+GO
+
+ALTER TABLE Laptop_01 ADD CONSTRAINT
+ck_laptop01_estado_fisico
+CHECK (estado_fisico IN ('Bueno', 'Regular', 'Malo'));
+GO
+
+SELECT * FROM Laptop_01;
+GO
+
+/*========================================================*/
+/* 4. FRAGMENTACION VERTICAL + HORIZONTAL                 */
+/*========================================================*/
+
+/*--------------------------------------------------------*/
+/* TABLA ENCARGADO_GENERAL_01                             */
+/* Primero sale de una fragmentacion vertical porque       */
+/* toma solo datos generales de Encargado.                 */
+/* Luego se fragmenta horizontalmente con id_sede = '01'   */
+/*--------------------------------------------------------*/
+use RubenOrellana
+CREATE TABLE Encargado_General_01
+(
+    cedula_encargado VARCHAR(10) NOT NULL,
+    nombre_encargado VARCHAR(50) NOT NULL,
+    apellido_encargado VARCHAR(50) NOT NULL,
+    telefono_encargado VARCHAR(15) NOT NULL,
+    id_sede_encargado CHAR(2) NOT NULL
+);
+GO
+
+ALTER TABLE Encargado_General_01 ADD CONSTRAINT
+pk_encargado_general_01 PRIMARY KEY (cedula_encargado, id_sede_encargado);
+GO
+
+ALTER TABLE Encargado_General_01 ADD CONSTRAINT
+fk_encargado01_sede FOREIGN KEY (id_sede_encargado)
+REFERENCES Sede(id_sede);
+GO
+
+ALTER TABLE Encargado_General_01 ADD CONSTRAINT
+fk_enc_gen01_enc_admin FOREIGN KEY (cedula_encargado)
+REFERENCES Encargado_Administrativo(cedula_encargado);
+GO
+
+
+/*========================================================*/
+/* 5. TABLA EXCLUSIVA DE RUBEN ORELLANA                   */
+/*========================================================*/
+
+
+/*--------------------------------------------------------*/
+/* TABLA AYUDANTE                                         */
+/* No se fragmenta hacia El Bosque porque los ayudantes    */
+/* solo existen en Ruben Orellana                         */
+/*--------------------------------------------------------*/
+
+CREATE TABLE Ayudante
+(
+    cedula_ayudante VARCHAR(10) NOT NULL,
+    nombre_ayudante VARCHAR(50) NOT NULL,
+    apellido_ayudante VARCHAR(50) NOT NULL,
+    telefono_ayudante VARCHAR(15) NOT NULL,
+    correo_ayudante VARCHAR(100) NOT NULL,
+    nivel_titulo_ayudante VARCHAR(50) NOT NULL,
+    costo_hora DECIMAL(10,2) NOT NULL,
+    cedula_encargado VARCHAR(10) NOT NULL,
+    id_sede_encargado CHAR(2) NOT NULL
+);
+GO
+
+ALTER TABLE Ayudante ADD CONSTRAINT
+pk_ayudante PRIMARY KEY (cedula_ayudante);
+GO
+
+ALTER TABLE Ayudante ADD CONSTRAINT
+fk_ayudante_encargado01 FOREIGN KEY (cedula_encargado, id_sede_encargado)
+REFERENCES Encargado_General_01(cedula_encargado, id_sede_encargado);
+GO
+
+ALTER TABLE Ayudante ADD CONSTRAINT
+ck_ayudante_nivel_titulo
+CHECK (nivel_titulo_ayudante IN ('Tercer nivel', 'Cuarto nivel', 'Quinto nivel'));
+GO
+
+ALTER TABLE Ayudante ADD CONSTRAINT
+ck_ayudante_costo_hora
+CHECK (costo_hora > 0);
+GO
+
+ALTER TABLE Ayudante ADD CONSTRAINT
+ck_ayudante_no_mismo_encargado
+CHECK (cedula_ayudante <> cedula_encargado);
+GO
+
+
+
+
+/*========================================================*/
+/* 6. FRAGMENTACION HORIZONTAL DERIVADA                   */
+/*========================================================*/
+
+
+/*--------------------------------------------------------*/
+/* TABLA PRESTAMO_01                                      */
+/* Prestamo no tiene id_sede propio, por eso se deriva     */
+/* desde Laptop_01                                        */
+/* Condicion derivada: Laptop.id_sede_laptop = '01'        */
+/*--------------------------------------------------------*/
+
+/*========================================================*/
+/* 6. FRAGMENTACION HORIZONTAL DERIVADA                   */
+/*========================================================*/
+
+/*--------------------------------------------------------*/
+/* TABLA PRESTAMO_01                                      */
+/* Prestamo no tiene id_sede propio, por eso se deriva     */
+/* desde Laptop_01                                        */
+/* Condicion derivada: Laptop.id_sede_laptop = '01'        */
+/*--------------------------------------------------------*/
+
+CREATE TABLE Prestamo_01
+(
+    id_laptop_prestamo INT NOT NULL,
+    nro_prestamo INT NOT NULL,
+    id_sede_laptop CHAR(2) NOT NULL,
+    fecha_prestamo DATE NOT NULL,
+    fecha_devolucion DATE NULL,
+    estado_prestamo VARCHAR(20) NOT NULL,
+    codigo_unico_estudiante VARCHAR(20) NOT NULL,
+    cedula_encargado_prestamo VARCHAR(10) NOT NULL
+);
+GO
+
+ALTER TABLE Prestamo_01 ADD CONSTRAINT
+pk_prestamo_01 PRIMARY KEY (id_laptop_prestamo, nro_prestamo, id_sede_laptop);
+GO
+
+ALTER TABLE Prestamo_01 ADD CONSTRAINT
+fk_prestamo01_laptop01 FOREIGN KEY (id_laptop_prestamo, id_sede_laptop)
+REFERENCES Laptop_01(id_laptop, id_sede_laptop);
+GO
+
+ALTER TABLE Prestamo_01 ADD CONSTRAINT
+fk_prestamo01_estudiante FOREIGN KEY (codigo_unico_estudiante)
+REFERENCES Estudiante_General(codigo_unico);
+GO
+
+ALTER TABLE Prestamo_01 ADD CONSTRAINT
+fk_prestamo01_encargado FOREIGN KEY (cedula_encargado_prestamo, id_sede_laptop)
+REFERENCES Encargado_General_01(cedula_encargado, id_sede_encargado);
+GO
+
+ALTER TABLE Prestamo_01 ADD CONSTRAINT
+ck_prestamo01_sede
+CHECK (id_sede_laptop = '01');
+GO
+
+ALTER TABLE Prestamo_01 ADD CONSTRAINT
+ck_prestamo01_estado
+CHECK (estado_prestamo IN ('Activo', 'Inactivo'));
+GO
+
+ALTER TABLE Prestamo_01 ADD CONSTRAINT
+ck_prestamo01_fechas
+CHECK (fecha_devolucion IS NULL OR fecha_devolucion >= fecha_prestamo);
+GO
+
+
+/*========================================================*/
+/* CONSULTA FINAL - VERIFICACION DE DATOS                 */
+/*========================================================*/
+use RubenOrellana
+SELECT * FROM Sede;
+SELECT * FROM Estudiante_General;
+SELECT * FROM Estudiante_Confidencial;
+SELECT * FROM Encargado_Administrativo;
+SELECT * FROM Laptop_01;
+SELECT * FROM Encargado_General_01;
+SELECT * FROM Ayudante;
+SELECT * FROM Prestamo_01;
+GO
+
+
+
+
+USE GestionPrestamosEPN;
+GO
+
+/*========================================================*/
+/* CONSULTA DE TABLAS DE LA BASE CENTRALIZADA             */
+/*========================================================*/
+
+SELECT * FROM Sede;
+GO
+
+SELECT * FROM Laptop;
+GO
+
+SELECT * FROM Encargado;
+GO
+
+SELECT * FROM Ayudante;
+GO
+
+SELECT * FROM Estudiante;
+GO
+
+SELECT * FROM Prestamo;
+GO
+
+
+USE RubenOrellana;
+GO
+
+

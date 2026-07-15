@@ -156,6 +156,30 @@ async function deleteEncargado(cedula, idSede) {
   }
 }
 
+// Adapta el registro administrativo global (Encargado_Administrativo de
+// Orellana, cruzado con la sede de cada cédula). idSede puede venir null si
+// la cédula no aparece en ninguna Encargado_General_XX (fragmento huérfano).
+function mapEncargadoAdministrativoGlobalRow(row) {
+  return {
+    cedula: row.cedula_encargado,
+    correo: row.correo_encargado,
+    nivelTitulo: row.nivel_titulo_encargado,
+    salario: row.salario,
+    idSede: row.id_sede_encargado,
+  };
+}
+
+async function fetchEncargadosAdministrativoGlobal() {
+  const respuesta = await fetch(`${API_BASE_URL}/encargados/administrativo-global`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapEncargadoAdministrativoGlobalRow);
+}
+
 function mapAyudanteRow(row) {
   return {
     cedula: row.cedula_ayudante,
