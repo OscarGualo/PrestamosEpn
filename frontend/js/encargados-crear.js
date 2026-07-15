@@ -10,10 +10,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("sedeBox").textContent = `${sede.id} — ${sede.nombreCorto}`;
 
-  const camposAdmin = document.getElementById("camposAdminOrellana");
-  if (!esOrellana) {
-    camposAdmin.style.display = "none";
-  }
+  // correo/nivel/salario se piden SIEMPRE (ambas sedes): sin importar dónde
+  // trabaje el encargado, esos 3 datos siempre se guardan en
+  // Encargado_Administrativo (base Orellana), así que el formulario de
+  // creación los captura aunque la sede activa sea El Bosque.
 
   document.getElementById("cancelarBtn").addEventListener("click", () => {
     window.location.href = "encargados.html";
@@ -49,44 +49,34 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    const nuevoEncargado = { cedula, nombre, apellido, telefono };
+    const correo = document.getElementById("correoInput").value.trim();
+    const nivelTitulo = document.getElementById("nivelSelect").value;
+    const salario = document.getElementById("salarioInput").value;
 
-    if (esOrellana) {
-      const correo = document.getElementById("correoInput").value.trim();
-      const nivelTitulo = document.getElementById("nivelSelect").value;
-      const salario = document.getElementById("salarioInput").value;
-
-      if (!correo || !nivelTitulo || !salario) {
-        errorText.textContent = "Complete todos los campos requeridos antes de guardar.";
-        errorBox.classList.add("visible");
-        return;
-      }
-
-      nuevoEncargado.correo = correo;
-      nuevoEncargado.nivelTitulo = nivelTitulo;
-      nuevoEncargado.salario = Number(salario);
-    }
-
-    errorBox.classList.remove("visible");
-
-    if (esOrellana) {
-      try {
-        await createEncargado(nuevoEncargado, sede.id);
-        window.location.href = "encargados.html";
-      } catch (error) {
-        errorText.textContent = `No se pudo crear el encargado: ${error.message}`;
-        errorBox.classList.add("visible");
-      }
+    if (!correo || !nivelTitulo || !salario) {
+      errorText.textContent = "Complete todos los campos requeridos antes de guardar.";
+      errorBox.classList.add("visible");
       return;
     }
 
-    crearEncargado(data, nuevoEncargado);
-    window.location.href = "encargados.html";
+    const nuevoEncargado = {
+      cedula,
+      nombre,
+      apellido,
+      telefono,
+      correo,
+      nivelTitulo,
+      salario: Number(salario),
+    };
+
+    errorBox.classList.remove("visible");
+
+    try {
+      await createEncargado(nuevoEncargado, sede.id);
+      window.location.href = "encargados.html";
+    } catch (error) {
+      errorText.textContent = `No se pudo crear el encargado: ${error.message}`;
+      errorBox.classList.add("visible");
+    }
   });
 });
-
-// Fase 1: agrega el encargado al arreglo mock en memoria (se pierde al recargar).
-// Fase 2: reemplazar por fetch POST /api/encargados { idSede, cedula, nombre, apellido, telefono, correo, nivelTitulo, salario }
-function crearEncargado(data, encargado) {
-  data.encargados.push(encargado);
-}

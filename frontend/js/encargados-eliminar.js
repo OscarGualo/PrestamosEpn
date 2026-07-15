@@ -8,14 +8,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Actualizar registros — ${sede.nombreCorto}`,
   });
 
-  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
-  if (esOrellana) {
-    try {
-      data.encargados = await fetchEncargados(sede.id);
-      console.log("✅ Encargados cargados desde la base de datos real de Orellana.");
-    } catch (error) {
-      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
-    }
+  // ----- Conexión real al backend (ambas sedes) -----
+  try {
+    data.encargados = await fetchEncargados(sede.id);
+    console.log(`✅ Encargados cargados desde la base de datos real de ${sede.nombreCorto}.`);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   const thead = document.getElementById("tablaHead");
@@ -99,19 +97,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   confirmarBtn.addEventListener("click", async () => {
     if (!cedulaSeleccionada) return;
 
-    if (esOrellana) {
-      try {
-        await deleteEncargado(cedulaSeleccionada, sede.id);
-        window.location.href = "encargados.html";
-      } catch (error) {
-        deleteErrorText.textContent = `No se pudo eliminar el encargado: ${error.message}`;
-        deleteError.classList.add("visible");
-      }
-      return;
+    try {
+      await deleteEncargado(cedulaSeleccionada, sede.id);
+      window.location.href = "encargados.html";
+    } catch (error) {
+      deleteErrorText.textContent = `No se pudo eliminar el encargado: ${error.message}`;
+      deleteError.classList.add("visible");
     }
-
-    eliminarEncargado(data, cedulaSeleccionada);
-    window.location.href = "encargados.html";
   });
 
   searchInput.addEventListener("input", () => {
@@ -127,11 +119,3 @@ document.addEventListener("DOMContentLoaded", async () => {
   const cedulaParam = new URLSearchParams(window.location.search).get("cedula");
   if (cedulaParam) seleccionarParaEliminar(cedulaParam);
 });
-
-// Fase 1: elimina del arreglo mock en memoria (se pierde al recargar).
-// Fase 2: reemplazar por fetch DELETE /api/encargados/:cedula
-function eliminarEncargado(data, cedula) {
-  const index = data.encargados.findIndex((e) => e.cedula === cedula);
-  if (index === -1) return;
-  data.encargados.splice(index, 1);
-}

@@ -7,18 +7,25 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Resumen del nodo — ${sede.nombreCorto}`,
   });
 
-  // ----- Conexión real al backend (solo Orellana tiene endpoints listos por ahora) -----
-  if (sede.id === "01") {
-    try {
-      [data.laptops, data.prestamos, data.ayudantes] = await Promise.all([
-        fetchLaptops(sede.id),
-        fetchPrestamos(sede.id),
-        fetchAyudantes(sede.id),
-      ]);
-      console.log("✅ Dashboard cargado desde la base de datos real de Orellana.");
-    } catch (error) {
-      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+  // ----- Conexión real al backend -----
+  // Laptops y Préstamos tienen backend real en ambas sedes. Ayudantes es
+  // exclusivo de Orellana (la tabla Ayudante no existe en El Bosque), así
+  // que ese fetch se mantiene gateado a sede "01".
+  try {
+    const fetches = [fetchLaptops(sede.id), fetchPrestamos(sede.id)];
+    if (sede.id === "01") {
+      fetches.push(fetchAyudantes(sede.id));
     }
+
+    const [laptops, prestamos, ayudantes] = await Promise.all(fetches);
+    data.laptops = laptops;
+    data.prestamos = prestamos;
+    if (sede.id === "01") {
+      data.ayudantes = ayudantes;
+    }
+    console.log(`✅ Dashboard cargado desde la base de datos real de ${sede.nombreCorto}.`);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   // ----- Banner -----

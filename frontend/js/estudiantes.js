@@ -12,14 +12,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
   }
 
-  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
-  if (esOrellana) {
-    try {
-      data.estudiantes = await fetchEstudiantes(sede.id);
-      console.log("✅ Estudiantes cargados desde la base de datos real de Orellana.");
-    } catch (error) {
-      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
-    }
+  // ----- Conexión real al backend (ambas sedes; El Bosque es solo lectura) -----
+  try {
+    data.estudiantes = await fetchEstudiantes(sede.id);
+    console.log(`✅ Estudiantes cargados desde la base de datos real de ${sede.nombreCorto}.`);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   function prestamosActivos(codigo) {

@@ -7,17 +7,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Actualizar préstamo — ${sede.nombreCorto}`,
   });
 
-  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
-  if (sede.id === "01") {
-    try {
-      [data.prestamos, data.laptops, data.encargados] = await Promise.all([
-        fetchPrestamos(sede.id),
-        fetchLaptops(sede.id),
-        fetchEncargados(sede.id),
-      ]);
-    } catch (error) {
-      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
-    }
+  // ----- Conexión real al backend (ambas sedes) -----
+  try {
+    [data.prestamos, data.laptops, data.encargados] = await Promise.all([
+      fetchPrestamos(sede.id),
+      fetchLaptops(sede.id),
+      fetchEncargados(sede.id),
+    ]);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   const tbody = document.getElementById("selectorTableBody");
@@ -105,19 +103,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     errorBox.classList.remove("visible");
 
-    if (sede.id === "01") {
-      try {
-        await updatePrestamo(id, { fechaDevolucion, estado }, sede.id);
-        window.location.href = "prestamos.html";
-      } catch (error) {
-        errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
-        errorBox.classList.add("visible");
-      }
-      return;
+    try {
+      await updatePrestamo(id, { fechaDevolucion, estado }, sede.id);
+      window.location.href = "prestamos.html";
+    } catch (error) {
+      errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
+      errorBox.classList.add("visible");
     }
-
-    actualizarPrestamo(data, id, { fechaDevolucion, estado });
-    window.location.href = "prestamos.html";
   });
 
   searchInput.addEventListener("input", () => {
@@ -133,19 +125,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const idParam = new URLSearchParams(window.location.search).get("id");
   if (idParam) seleccionarPrestamo(idParam);
 });
-
-// Fase 1: actualiza el préstamo del nodo y libera la laptop si ya no queda ningún préstamo Activo sobre ella.
-// Fase 2: reemplazar por fetch PUT /api/prestamos/:id { fechaDevolucion, estado }
-function actualizarPrestamo(data, id, cambios) {
-  const prestamo = data.prestamos.find((p) => p.id === id);
-  if (!prestamo) return;
-
-  Object.assign(prestamo, cambios);
-
-  const sigueOcupada = data.prestamos.some((p) => p.idLaptop === prestamo.idLaptop && p.estado === "Activo");
-  const laptop = data.laptops.find((l) => l.id === prestamo.idLaptop);
-  if (laptop) laptop.disponibilidad = sigueOcupada ? "Ocupada" : "Disponible";
-}
 
 function formatFecha(iso) {
   if (!iso) return "-";

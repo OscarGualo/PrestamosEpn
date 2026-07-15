@@ -8,14 +8,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Actualizar registro — ${sede.nombreCorto}`,
   });
 
-  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
-  if (esOrellana) {
-    try {
-      data.encargados = await fetchEncargados(sede.id);
-      console.log("✅ Encargados cargados desde la base de datos real de Orellana.");
-    } catch (error) {
-      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
-    }
+  // ----- Conexión real al backend (ambas sedes) -----
+  try {
+    data.encargados = await fetchEncargados(sede.id);
+    console.log(`✅ Encargados cargados desde la base de datos real de ${sede.nombreCorto}.`);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   if (!esOrellana) {
@@ -126,19 +124,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     errorBox.classList.remove("visible");
 
-    if (esOrellana) {
-      try {
-        await updateEncargado(cedula, cambios, sede.id);
-        window.location.href = "encargados.html";
-      } catch (error) {
-        errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
-        errorBox.classList.add("visible");
-      }
-      return;
+    try {
+      await updateEncargado(cedula, cambios, sede.id);
+      window.location.href = "encargados.html";
+    } catch (error) {
+      errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
+      errorBox.classList.add("visible");
     }
-
-    actualizarEncargado(data, cedula, cambios);
-    window.location.href = "encargados.html";
   });
 
   searchInput.addEventListener("input", () => {
@@ -154,11 +146,3 @@ document.addEventListener("DOMContentLoaded", async () => {
   const cedulaParam = new URLSearchParams(window.location.search).get("cedula");
   if (cedulaParam) seleccionarEncargado(cedulaParam);
 });
-
-// Fase 1: muta el arreglo mock en memoria (se pierde al recargar).
-// Fase 2: reemplazar por fetch PUT /api/encargados/:cedula { nombre, apellido, telefono, correo, nivelTitulo, salario }
-function actualizarEncargado(data, cedula, cambios) {
-  const enc = data.encargados.find((e) => e.cedula === cedula);
-  if (!enc) return;
-  Object.assign(enc, cambios);
-}

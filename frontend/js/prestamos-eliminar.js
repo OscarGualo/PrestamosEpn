@@ -7,13 +7,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Eliminar registro cerrado — ${sede.nombreCorto}`,
   });
 
-  // ----- Conexión real al backend (solo Orellana tiene endpoint listo por ahora) -----
-  if (sede.id === "01") {
-    try {
-      data.prestamos = await fetchPrestamos(sede.id);
-    } catch (error) {
-      console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
-    }
+  // ----- Conexión real al backend (ambas sedes) -----
+  try {
+    data.prestamos = await fetchPrestamos(sede.id);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   const tbody = document.getElementById("selectorTableBody");
@@ -86,19 +84,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   confirmarBtn.addEventListener("click", async () => {
     if (!idSeleccionado) return;
 
-    if (sede.id === "01") {
-      try {
-        await deletePrestamo(idSeleccionado, sede.id);
-        window.location.href = "prestamos.html";
-      } catch (error) {
-        deleteErrorText.textContent = `No se pudo eliminar el préstamo: ${error.message}`;
-        deleteError.classList.add("visible");
-      }
-      return;
+    try {
+      await deletePrestamo(idSeleccionado, sede.id);
+      window.location.href = "prestamos.html";
+    } catch (error) {
+      deleteErrorText.textContent = `No se pudo eliminar el préstamo: ${error.message}`;
+      deleteError.classList.add("visible");
     }
-
-    eliminarPrestamo(data, idSeleccionado);
-    window.location.href = "prestamos.html";
   });
 
   searchInput.addEventListener("input", () => {
@@ -114,13 +106,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const idParam = new URLSearchParams(window.location.search).get("id");
   if (idParam) seleccionarParaEliminar(idParam);
 });
-
-// Fase 1: elimina el préstamo cerrado del arreglo mock del nodo (se pierde al recargar).
-// Fase 2: reemplazar por fetch DELETE /api/prestamos/:id
-function eliminarPrestamo(data, id) {
-  const index = data.prestamos.findIndex((p) => p.id === id);
-  if (index !== -1) data.prestamos.splice(index, 1);
-}
 
 function formatFecha(iso) {
   if (!iso) return "-";
