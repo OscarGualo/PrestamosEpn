@@ -8,10 +8,12 @@
  * Estudiante_General, así que el orden de escritura importa: insertar
  * General primero, borrar Confidencial primero.
  *
- * Alcance de este endpoint: solo escribe/lee contra RubenOrellana. El
- * Bosque también tiene su propia tabla Estudiante_General (réplica
- * reducida), pero ese nodo no se toca desde aquí — sigue en mock hasta
- * que se construyan los módulos reales de El Bosque.
+ * El Bosque tiene su propia Estudiante_General (réplica reducida, sin
+ * cédula/carrera) pero es de solo lectura: Orellana es el nodo de gestión
+ * del registro académico y administrativo del estudiante, El Bosque solo
+ * la usa para poder contactarlo. Por eso GET sirve datos reales para
+ * ambas sedes, pero POST/PUT/DELETE rechazan sede "02" con 403 — no es
+ * backend pendiente, es una restricción de diseño intencional.
  */
 
 const express = require("express");
@@ -36,28 +38,39 @@ function manejarError(res, contexto, error) {
   res.status(500).json({ error: "Error en el servidor", detalle: error.message });
 }
 
-// ----- Listar estudiantes (con JOIN de las dos tablas) -----
+// ----- Listar estudiantes -----
+// Sede "01" (Orellana): JOIN Estudiante_General + Estudiante_Confidencial.
+// Sede "02" (El Bosque): solo su propia Estudiante_General (réplica
+// reducida) — no tiene Estudiante_Confidencial, por eso la respuesta nunca
+// trae cedula_estudiante/carrera para esta sede.
 router.get("/", async (req, res) => {
   try {
     const idSede = resolverSede(req.query.sede);
     if (!idSede) {
       return res.status(400).json({ error: "Sede inválida" });
     }
-    if (idSede !== "01") {
-      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+
+    if (idSede === "01") {
+      const pool = await getPoolForSede(idSede);
+      const resultado = await pool.request().query(`
+        SELECT
+          eg.codigo_unico,
+          eg.nombre_estudiante,
+          eg.apellido_estudiante,
+          eg.correo_institucional,
+          ec.cedula_estudiante,
+          ec.carrera
+        FROM Estudiante_General eg
+        JOIN Estudiante_Confidencial ec ON ec.codigo_unico = eg.codigo_unico
+      `);
+
+      return res.json(resultado.recordset);
     }
 
-    const pool = await getPoolForSede(idSede);
-    const resultado = await pool.request().query(`
-      SELECT
-        eg.codigo_unico,
-        eg.nombre_estudiante,
-        eg.apellido_estudiante,
-        eg.correo_institucional,
-        ec.cedula_estudiante,
-        ec.carrera
-      FROM Estudiante_General eg
-      JOIN Estudiante_Confidencial ec ON ec.codigo_unico = eg.codigo_unico
+    const poolElBosque = await getPoolForSede("02");
+    const resultado = await poolElBosque.request().query(`
+      SELECT codigo_unico, nombre_estudiante, apellido_estudiante, correo_institucional
+      FROM Estudiante_General
     `);
 
     res.json(resultado.recordset);
@@ -72,8 +85,8 @@ router.post("/", async (req, res) => {
   if (!idSede) {
     return res.status(400).json({ error: "Sede inválida" });
   }
-  if (idSede !== "01") {
-    return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+  if (idSede === "02") {
+    return res.status(403).json({ error: "Este nodo es de solo lectura para Estudiantes. El registro académico se gestiona desde Rubén Orellana." });
   }
 
   const { codigo, cedula, nombre, apellido, correo, carrera } = req.body;
@@ -127,8 +140,8 @@ router.put("/:codigo", async (req, res) => {
   if (!idSede) {
     return res.status(400).json({ error: "Sede inválida" });
   }
-  if (idSede !== "01") {
-    return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+  if (idSede === "02") {
+    return res.status(403).json({ error: "Este nodo es de solo lectura para Estudiantes. El registro académico se gestiona desde Rubén Orellana." });
   }
 
   const { codigo } = req.params;
@@ -196,8 +209,8 @@ router.delete("/:codigo", async (req, res) => {
     if (!idSede) {
       return res.status(400).json({ error: "Sede inválida" });
     }
-    if (idSede !== "01") {
-      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Estudiantes" });
+    if (idSede === "02") {
+      return res.status(403).json({ error: "Este nodo es de solo lectura para Estudiantes. El registro académico se gestiona desde Rubén Orellana." });
     }
 
     const { codigo } = req.params;

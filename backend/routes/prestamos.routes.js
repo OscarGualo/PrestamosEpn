@@ -1,18 +1,27 @@
 /**
  * routes/prestamos.routes.js
  * -----------------------------
- * Prestamo_01 no tiene id propio en la BD (su PK es compuesta:
+ * Prestamo_01/02 no tiene id propio en la BD (su PK es compuesta:
  * id_laptop_prestamo + nro_prestamo + id_sede_laptop). El frontend ya
  * usa el formato "<idLaptop>-<nroPadded3>" como id visible (mismo
  * patrón que el mock), así que estas rutas lo parsean/generan en vez
  * de introducir un id nuevo.
  *
  * Crear/cerrar un préstamo es una operación de dos tablas: además de
- * escribir en Prestamo_01, hay que mantener Laptop_01.disponibilidad
+ * escribir en Prestamo_XX, hay que mantener Laptop_XX.disponibilidad
  * consistente (Ocupado mientras el préstamo esté Activo, Disponible
  * cuando se cierra) — todo dentro de una sola transacción.
  *
- * Solo implementado para Orellana (sede "01"); El Bosque sigue en mock.
+ * A diferencia de Encargado/Estudiante, Prestamo es 100% local a cada
+ * sede — no hay ninguna excepción de centralización: cada nodo
+ * almacena únicamente los préstamos de sus propias laptops, y sus 3
+ * relaciones (Laptop, Estudiante, Encargado) ya existen localmente en
+ * ambos nodos. Por eso las 4 rutas usan un solo pool
+ * (getPoolForSede(idSede)) y arman los nombres de tabla dinámicamente
+ * (Laptop_${idSede}, Prestamo_${idSede}, Encargado_General_${idSede} —
+ * mismo truco que ya usa laptops.routes.js), sin cruzar nunca al otro
+ * nodo. Estudiante_General no lleva sufijo de sede (existe con ese
+ * mismo nombre en ambas bases), así que no necesita esta plantilla.
  */
 
 const express = require("express");
@@ -73,15 +82,13 @@ router.get("/", async (req, res) => {
     if (!idSede) {
       return res.status(400).json({ error: "Sede inválida" });
     }
-    if (idSede !== "01") {
-      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Préstamos" });
-    }
 
     const pool = await getPoolForSede(idSede);
+    const tablaPrestamo = `Prestamo_${idSede}`;
     const resultado = await pool.request().query(`
       SELECT id_laptop_prestamo, nro_prestamo, id_sede_laptop, fecha_prestamo, fecha_devolucion,
              estado_prestamo, codigo_unico_estudiante, cedula_encargado_prestamo
-      FROM Prestamo_01
+      FROM ${tablaPrestamo}
     `);
 
     res.json(resultado.recordset.map(mapPrestamoRow));
@@ -97,9 +104,6 @@ router.post("/", async (req, res) => {
     if (!idSede) {
       return res.status(400).json({ error: "Sede inválida" });
     }
-    if (idSede !== "01") {
-      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Préstamos" });
-    }
 
     const { idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo } = req.body;
     if (!idLaptop || !codigoEstudiante || !cedulaEncargado || !fechaPrestamo) {
@@ -107,11 +111,14 @@ router.post("/", async (req, res) => {
     }
 
     const pool = await getPoolForSede(idSede);
+    const tablaLaptop = `Laptop_${idSede}`;
+    const tablaPrestamo = `Prestamo_${idSede}`;
+    const tablaEncargado = `Encargado_General_${idSede}`;
 
     const laptop = await pool
       .request()
       .input("id", sql.Int, idLaptop)
-      .query("SELECT disponibilidad FROM Laptop_01 WHERE id_laptop = @id");
+      .query(`SELECT disponibilidad FROM ${tablaLaptop} WHERE id_laptop = @id`);
 
     if (laptop.recordset.length === 0) {
       return res.status(404).json({ error: "La laptop seleccionada no existe en este nodo." });
@@ -133,7 +140,7 @@ router.post("/", async (req, res) => {
       .request()
       .input("cedula", sql.VarChar, cedulaEncargado)
       .input("idSede", sql.Char(2), idSede)
-      .query("SELECT cedula_encargado FROM Encargado_General_01 WHERE cedula_encargado = @cedula AND id_sede_encargado = @idSede");
+      .query(`SELECT cedula_encargado FROM ${tablaEncargado} WHERE cedula_encargado = @cedula AND id_sede_encargado = @idSede`);
 
     if (encargado.recordset.length === 0) {
       return res.status(400).json({ error: "No existe un encargado registrado con esa cédula en este nodo." });
@@ -147,7 +154,7 @@ router.post("/", async (req, res) => {
       // simultáneos sobre la misma laptop.
       const laptopLock = await new sql.Request(transaction)
         .input("id", sql.Int, idLaptop)
-        .query("SELECT disponibilidad FROM Laptop_01 WITH (UPDLOCK, HOLDLOCK) WHERE id_laptop = @id");
+        .query(`SELECT disponibilidad FROM ${tablaLaptop} WITH (UPDLOCK, HOLDLOCK) WHERE id_laptop = @id`);
 
       if (laptopLock.recordset.length === 0 || laptopLock.recordset[0].disponibilidad !== "Disponible") {
         await transaction.rollback();
@@ -158,7 +165,7 @@ router.post("/", async (req, res) => {
         .input("id", sql.Int, idLaptop)
         .query(`
           SELECT ISNULL(MAX(nro_prestamo), 0) + 1 AS siguiente
-          FROM Prestamo_01 WITH (UPDLOCK, HOLDLOCK)
+          FROM ${tablaPrestamo} WITH (UPDLOCK, HOLDLOCK)
           WHERE id_laptop_prestamo = @id
         `);
       const nro = nroResultado.recordset[0].siguiente;
@@ -171,14 +178,14 @@ router.post("/", async (req, res) => {
         .input("codigo", sql.VarChar, codigoEstudiante)
         .input("cedula", sql.VarChar, cedulaEncargado)
         .query(`
-          INSERT INTO Prestamo_01 (id_laptop_prestamo, nro_prestamo, id_sede_laptop, fecha_prestamo, fecha_devolucion, estado_prestamo, codigo_unico_estudiante, cedula_encargado_prestamo)
+          INSERT INTO ${tablaPrestamo} (id_laptop_prestamo, nro_prestamo, id_sede_laptop, fecha_prestamo, fecha_devolucion, estado_prestamo, codigo_unico_estudiante, cedula_encargado_prestamo)
           OUTPUT INSERTED.*
           VALUES (@idLaptop, @nro, @idSede, @fechaPrestamo, NULL, 'Activo', @codigo, @cedula)
         `);
 
       await new sql.Request(transaction)
         .input("id", sql.Int, idLaptop)
-        .query("UPDATE Laptop_01 SET disponibilidad = 'Ocupado' WHERE id_laptop = @id");
+        .query(`UPDATE ${tablaLaptop} SET disponibilidad = 'Ocupado' WHERE id_laptop = @id`);
 
       await transaction.commit();
       res.status(201).json(mapPrestamoRow(insertado.recordset[0]));
@@ -198,9 +205,6 @@ router.put("/:id", async (req, res) => {
     if (!idSede) {
       return res.status(400).json({ error: "Sede inválida" });
     }
-    if (idSede !== "01") {
-      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Préstamos" });
-    }
 
     const parsed = parsearId(req.params.id);
     if (!parsed) {
@@ -216,6 +220,8 @@ router.put("/:id", async (req, res) => {
     }
 
     const pool = await getPoolForSede(idSede);
+    const tablaLaptop = `Laptop_${idSede}`;
+    const tablaPrestamo = `Prestamo_${idSede}`;
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
 
@@ -226,7 +232,7 @@ router.put("/:id", async (req, res) => {
         .input("fechaDevolucion", sql.Date, fechaDevolucion || null)
         .input("estado", sql.VarChar, estado)
         .query(`
-          UPDATE Prestamo_01
+          UPDATE ${tablaPrestamo}
           SET fecha_devolucion = @fechaDevolucion, estado_prestamo = @estado
           OUTPUT INSERTED.*
           WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro
@@ -239,12 +245,12 @@ router.put("/:id", async (req, res) => {
 
       const quedaOcupada = await new sql.Request(transaction)
         .input("idLaptop", sql.Int, parsed.idLaptop)
-        .query("SELECT TOP 1 1 AS existe FROM Prestamo_01 WHERE id_laptop_prestamo = @idLaptop AND estado_prestamo = 'Activo'");
+        .query(`SELECT TOP 1 1 AS existe FROM ${tablaPrestamo} WHERE id_laptop_prestamo = @idLaptop AND estado_prestamo = 'Activo'`);
 
       await new sql.Request(transaction)
         .input("idLaptop", sql.Int, parsed.idLaptop)
         .input("disponibilidad", sql.VarChar, quedaOcupada.recordset.length > 0 ? "Ocupado" : "Disponible")
-        .query("UPDATE Laptop_01 SET disponibilidad = @disponibilidad WHERE id_laptop = @idLaptop");
+        .query(`UPDATE ${tablaLaptop} SET disponibilidad = @disponibilidad WHERE id_laptop = @idLaptop`);
 
       await transaction.commit();
       res.json(mapPrestamoRow(actualizado.recordset[0]));
@@ -264,9 +270,6 @@ router.delete("/:id", async (req, res) => {
     if (!idSede) {
       return res.status(400).json({ error: "Sede inválida" });
     }
-    if (idSede !== "01") {
-      return res.status(501).json({ error: "Este nodo todavía no tiene backend real para Préstamos" });
-    }
 
     const parsed = parsearId(req.params.id);
     if (!parsed) {
@@ -274,12 +277,13 @@ router.delete("/:id", async (req, res) => {
     }
 
     const pool = await getPoolForSede(idSede);
+    const tablaPrestamo = `Prestamo_${idSede}`;
 
     const existente = await pool
       .request()
       .input("idLaptop", sql.Int, parsed.idLaptop)
       .input("nro", sql.Int, parsed.nro)
-      .query("SELECT estado_prestamo FROM Prestamo_01 WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro");
+      .query(`SELECT estado_prestamo FROM ${tablaPrestamo} WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro`);
 
     if (existente.recordset.length === 0) {
       return res.status(404).json({ error: "Préstamo no encontrado" });
@@ -292,7 +296,7 @@ router.delete("/:id", async (req, res) => {
       .request()
       .input("idLaptop", sql.Int, parsed.idLaptop)
       .input("nro", sql.Int, parsed.nro)
-      .query("DELETE FROM Prestamo_01 WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro");
+      .query(`DELETE FROM ${tablaPrestamo} WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro`);
 
     res.json({ ok: true });
   } catch (error) {
