@@ -105,8 +105,8 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Sede inválida" });
     }
 
-    const { idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo } = req.body;
-    if (!idLaptop || !codigoEstudiante || !cedulaEncargado || !fechaPrestamo) {
+    const { idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo, fechaDevolucion } = req.body;
+    if (!idLaptop || !codigoEstudiante || !cedulaEncargado || !fechaPrestamo || !fechaDevolucion) {
       return res.status(400).json({ error: "Faltan campos requeridos" });
     }
 
@@ -175,12 +175,13 @@ router.post("/", async (req, res) => {
         .input("nro", sql.Int, nro)
         .input("idSede", sql.Char(2), idSede)
         .input("fechaPrestamo", sql.Date, fechaPrestamo)
+        .input("fechaDevolucion", sql.Date, fechaDevolucion)
         .input("codigo", sql.VarChar, codigoEstudiante)
         .input("cedula", sql.VarChar, cedulaEncargado)
         .query(`
           INSERT INTO ${tablaPrestamo} (id_laptop_prestamo, nro_prestamo, id_sede_laptop, fecha_prestamo, fecha_devolucion, estado_prestamo, codigo_unico_estudiante, cedula_encargado_prestamo)
           OUTPUT INSERTED.*
-          VALUES (@idLaptop, @nro, @idSede, @fechaPrestamo, NULL, 'Activo', @codigo, @cedula)
+          VALUES (@idLaptop, @nro, @idSede, @fechaPrestamo, @fechaDevolucion, 'Activo', @codigo, @cedula)
         `);
 
       await new sql.Request(transaction)
