@@ -29,9 +29,22 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ----- Banner -----
+  // El nombre/dirección de la sede se traen de la tabla real Sede en vez del
+  // mock: si alguien edita la sede desde el módulo Sedes, el Dashboard debe
+  // reflejar el cambio.
   document.getElementById("bannerSedeNombre").textContent = `Sistema de Gestión de Préstamos · EPN`;
-  document.getElementById("bannerNodo").textContent = data.sedeInfo.nombre;
-  document.getElementById("bannerDireccion").textContent = data.sedeInfo.direccion;
+  let infoSede = data.sedeInfo;
+  try {
+    const sedes = await fetchSedes(sede.id);
+    const sedeReal = sedes.find((s) => s.id === sede.id);
+    if (sedeReal) {
+      infoSede = { nombre: sedeReal.nombreSede, direccion: sedeReal.direccion };
+    }
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend para el banner de sede, usando datos simulados:", error.message);
+  }
+  document.getElementById("bannerNodo").textContent = infoSede.nombre;
+  document.getElementById("bannerDireccion").textContent = infoSede.direccion;
 
   // ----- Stats -----
   const disponibles = data.laptops.filter((l) => l.disponibilidad === "Disponible").length;

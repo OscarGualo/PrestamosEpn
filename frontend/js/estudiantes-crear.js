@@ -15,6 +15,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
+  // ----- Conexión real al backend (para el chequeo de código duplicado) -----
+  try {
+    data.estudiantes = await fetchEstudiantes(sede.id);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+  }
+
   document.getElementById("cancelarBtn").addEventListener("click", () => {
     window.location.href = "estudiantes.html";
   });

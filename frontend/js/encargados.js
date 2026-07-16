@@ -25,21 +25,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("statEnSede").textContent = data.encargados.length;
 
   const thead = document.getElementById("tablaHead");
-  thead.innerHTML = esOrellana
-    ? `<tr>
-        <th>Cédula</th><th>Nombre</th><th>Correo</th><th>Nivel Título</th><th>Salario</th><th>Acciones</th>
-      </tr>`
-    : `<tr>
-        <th>Cédula</th><th>Nombre</th><th>Teléfono</th><th>Acciones</th>
+  thead.innerHTML = `<tr>
+        <th>cedula_encargado</th><th>nombre_encargado</th><th>apellido_encargado</th><th>telefono_encargado</th><th>id_sede_encargado</th><th>Acciones</th>
       </tr>`;
 
   const tbody = document.getElementById("encargadosTableBody");
   const searchInput = document.getElementById("buscarEncargadoInput");
 
   function render(lista) {
-    const colspan = esOrellana ? 6 : 4;
     if (lista.length === 0) {
-      tbody.innerHTML = `<tr class="empty-row"><td colspan="${colspan}">No se encontraron encargados con ese filtro.</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="6">No se encontraron encargados con ese filtro.</td></tr>`;
       return;
     }
 
@@ -48,27 +43,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         const nombreCelda = `
           <div class="encargado-cell">
             <span class="encargado-avatar">${e.nombre.charAt(0)}</span>
-            <div class="encargado-cell-text">
-              <div class="nombre">${e.nombre} ${e.apellido}</div>
-              <div class="cedula">${e.cedula}</div>
-            </div>
+            <span>${e.nombre}</span>
           </div>`;
-
-        const columnas = esOrellana
-          ? `
-            <td>${e.cedula}</td>
-            <td>${nombreCelda}</td>
-            <td>${e.correo}</td>
-            <td>${e.nivelTitulo}</td>
-            <td>$${e.salario}</td>`
-          : `
-            <td>${e.cedula}</td>
-            <td>${nombreCelda}</td>
-            <td>${e.telefono || "-"}</td>`;
 
         return `
         <tr>
-          ${columnas}
+          <td>${e.cedula}</td>
+          <td>${nombreCelda}</td>
+          <td>${e.apellido}</td>
+          <td>${e.telefono || "-"}</td>
+          <td>${e.idSede ?? sede.id}</td>
           <td>
             <div class="table-actions">
               <a href="encargados-detalle.html?cedula=${e.cedula}" class="table-action-btn" title="Ver detalle">

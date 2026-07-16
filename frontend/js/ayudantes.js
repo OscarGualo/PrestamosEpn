@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ----- Conexión real al backend (Ayudantes solo existe en Orellana) -----
   try {
-    [data.ayudantes, data.encargados] = await Promise.all([fetchAyudantes(sede.id), fetchEncargados(sede.id)]);
+    data.ayudantes = await fetchAyudantes(sede.id);
     console.log("✅ Ayudantes cargados desde la base de datos real de Orellana.");
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
@@ -25,14 +25,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const tbody = document.getElementById("ayudantesTableBody");
   const searchInput = document.getElementById("buscarAyudanteInput");
 
-  function nombreEncargado(cedulaEncargado) {
-    const enc = data.encargados.find((e) => e.cedula === cedulaEncargado);
-    return enc ? `${enc.nombre} ${enc.apellido}` : "-";
-  }
-
   function render(lista) {
     if (lista.length === 0) {
-      tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No se encontraron ayudantes con ese filtro.</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="10">No se encontraron ayudantes con ese filtro.</td></tr>`;
       return;
     }
 
@@ -44,16 +39,16 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>
             <div class="ayudante-cell">
               <span class="ayudante-avatar">${a.nombre.charAt(0)}</span>
-              <div class="ayudante-cell-text">
-                <div class="nombre">${a.nombre} ${a.apellido}</div>
-                <div class="cedula">${a.cedula}</div>
-              </div>
+              <span>${a.nombre}</span>
             </div>
           </td>
+          <td>${a.apellido}</td>
+          <td>${a.telefono || "-"}</td>
           <td>${a.correo}</td>
           <td><span class="badge badge-neutral">${a.nivelTitulo}</span></td>
           <td>$${a.costoHora.toFixed(2)}/h</td>
-          <td>${nombreEncargado(a.cedulaEncargado)}</td>
+          <td>${a.cedulaEncargado}</td>
+          <td>${a.idSede ?? sede.id}</td>
           <td>
             <div class="table-actions">
               <a href="ayudantes-detalle.html?cedula=${a.cedula}" class="table-action-btn" title="Ver detalle">

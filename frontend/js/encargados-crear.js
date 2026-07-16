@@ -15,6 +15,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("sedeBox").textContent = `${sede.id} — ${sede.nombreCorto}`;
 
+  // ----- Conexión real al backend (para el chequeo de cédula duplicada) -----
+  try {
+    data.encargados = await fetchEncargados(sede.id);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+  }
+
   // correo/nivel/salario se piden SIEMPRE (ambas sedes): sin importar dónde
   // trabaje el encargado, esos 3 datos siempre se guardan en
   // Encargado_Administrativo (base Orellana), así que el formulario de

@@ -14,8 +14,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ----- Conexión real al backend (ambas sedes) -----
+  // Se traen también los préstamos: el bloqueo de "no eliminar si tiene
+  // préstamos activos" debe reflejar la BD real, no el mock.
   try {
-    data.encargados = await fetchEncargados(sede.id);
+    [data.encargados, data.prestamos] = await Promise.all([fetchEncargados(sede.id), fetchPrestamos(sede.id)]);
     console.log(`✅ Encargados cargados desde la base de datos real de ${sede.nombreCorto}.`);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);

@@ -16,17 +16,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   let maestro = data.estudiantes;
+  let prestamosOrellana = MOCK_DATA["01"].prestamos;
+  let prestamosElBosque = MOCK_DATA["02"].prestamos;
 
   // ----- Conexión real al backend -----
+  // También se traen los préstamos de AMBOS nodos: un estudiante puede
+  // solicitar préstamos en cualquiera de las dos sedes, así que el bloqueo
+  // de "no eliminar si tiene préstamos activos" debe revisar las dos bases
+  // reales, no el mock.
   try {
-    maestro = await fetchEstudiantes(sede.id);
+    [maestro, prestamosOrellana, prestamosElBosque] = await Promise.all([
+      fetchEstudiantes(sede.id),
+      fetchPrestamos("01"),
+      fetchPrestamos("02"),
+    ]);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   function prestamosActivosGlobal(codigo) {
-    const activos01 = MOCK_DATA["01"].prestamos.filter((p) => p.codigoEstudiante === codigo && p.estado === "Activo").length;
-    const activos02 = MOCK_DATA["02"].prestamos.filter((p) => p.codigoEstudiante === codigo && p.estado === "Activo").length;
+    const activos01 = prestamosOrellana.filter((p) => p.codigoEstudiante === codigo && p.estado === "Activo").length;
+    const activos02 = prestamosElBosque.filter((p) => p.codigoEstudiante === codigo && p.estado === "Activo").length;
     return activos01 + activos02;
   }
 

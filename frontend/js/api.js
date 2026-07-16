@@ -107,6 +107,7 @@ function mapEncargadoRow(row) {
     correo: row.correo_encargado,
     nivelTitulo: row.nivel_titulo_encargado,
     salario: row.salario,
+    idSede: row.id_sede_encargado,
   };
 }
 
@@ -191,6 +192,7 @@ function mapAyudanteRow(row) {
     correo: row.correo_ayudante,
     costoHora: Number(row.costo_hora),
     nivelTitulo: row.nivel_titulo_ayudante,
+    idSede: row.id_sede_encargado,
   };
 }
 
@@ -305,6 +307,8 @@ function mapPrestamoRow(row) {
   return {
     id: row.id,
     idLaptop: String(row.id_laptop_prestamo),
+    nroPrestamo: row.nro_prestamo,
+    idSedeLaptop: row.id_sede_laptop,
     codigoEstudiante: row.codigo_unico_estudiante,
     cedulaEncargado: row.cedula_encargado_prestamo,
     fechaPrestamo: row.fecha_prestamo,
@@ -358,4 +362,42 @@ async function deletePrestamo(id, idSede) {
   if (!respuesta.ok) {
     throw new Error(await leerError(respuesta));
   }
+}
+
+// Sede existe idéntica en ambas bases (réplica unidireccional, nodo de
+// gestión Rubén Orellana). GET funciona en ambos nodos; editar es
+// exclusivo de Orellana. No hay create/delete: el sistema está
+// fragmentado en 2 sedes físicas fijas, no filas configurables.
+function mapSedeRow(row) {
+  return {
+    id: row.id_sede,
+    nombreSede: row.nombre_sede,
+    ciudad: row.ciudad,
+    direccion: row.direccion,
+  };
+}
+
+async function fetchSedes(idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/sedes?sede=${idSede}`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapSedeRow);
+}
+
+async function updateSede(id, { nombreSede, ciudad, direccion }, idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/sedes/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nombreSede, ciudad, direccion, idSede }),
+  });
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  return mapSedeRow(await respuesta.json());
 }

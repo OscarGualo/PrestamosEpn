@@ -13,10 +13,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   const panelDetalle = document.getElementById("panelDetalle");
 
   let laptops = data.laptops;
+  let prestamos = data.prestamos;
 
   if (sede.id === "01" || sede.id === "02") {
     try {
-      laptops = await fetchLaptops(sede.id);
+      // También se trae el historial de préstamos real: antes esta pantalla
+      // mostraba una laptop real junto a un historial de préstamos mock.
+      [laptops, prestamos] = await Promise.all([fetchLaptops(sede.id), fetchPrestamos(sede.id)]);
     } catch (error) {
       tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No se pudo conectar al backend: ${error.message}</td></tr>`;
       laptops = null;
@@ -67,7 +70,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("detFragmento").textContent = sede.nombreCorto;
 
-    const historial = data.prestamos.filter((p) => p.idLaptop === laptop.id);
+    const historial = prestamos.filter((p) => p.idLaptop === laptop.id);
     document.getElementById("detHistorialCount").textContent = historial.length;
     document.getElementById("historialCountBadge").textContent = historial.length;
 

@@ -9,19 +9,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ----- Conexión real al backend (ambas sedes) -----
   try {
-    [data.prestamos, data.laptops, data.encargados] = await Promise.all([
+    [data.prestamos, data.laptops] = await Promise.all([
       fetchPrestamos(sede.id),
       fetchLaptops(sede.id),
-      fetchEncargados(sede.id),
     ]);
     console.log(`✅ Préstamos cargados desde la base de datos real de ${sede.nombreCorto}.`);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
-  }
-
-  function nombreEncargado(cedula) {
-    const enc = data.encargados.find((e) => e.cedula === cedula);
-    return enc ? `${enc.nombre} ${enc.apellido}` : cedula;
   }
 
   const activos = data.prestamos.filter((p) => p.estado === "Activo").length;
@@ -39,7 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function render(lista) {
     if (lista.length === 0) {
-      tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No se encontraron préstamos con ese filtro.</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No se encontraron préstamos con ese filtro.</td></tr>`;
       return;
     }
 
@@ -47,18 +41,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       .map(
         (p) => `
         <tr>
-          <td>${p.id}</td>
           <td>
             <div class="laptop-id-cell">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M1 20h22"/></svg>
               ${p.idLaptop}
             </div>
           </td>
-          <td>${p.codigoEstudiante}</td>
-          <td>${nombreEncargado(p.cedulaEncargado)}</td>
+          <td>${p.nroPrestamo}</td>
+          <td>${SEDES[p.idSedeLaptop]?.nombreCorto ?? sede.nombreCorto}</td>
           <td>${formatFecha(p.fechaPrestamo)}</td>
           <td>${p.fechaDevolucion ? formatFecha(p.fechaDevolucion) : "—"}</td>
           <td><span class="badge ${p.estado === "Activo" ? "badge-success" : "badge-neutral"}">${p.estado}</span></td>
+          <td>${p.codigoEstudiante}</td>
+          <td>${p.cedulaEncargado}</td>
           <td>
             <div class="table-actions">
               <a href="prestamos-detalle.html?id=${p.id}" class="table-action-btn" title="Ver detalle">

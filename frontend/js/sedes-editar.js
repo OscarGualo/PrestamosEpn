@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
 
   renderAppLayout("sedes", {
@@ -14,6 +14,14 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
+  // ----- Conexión real al backend (editar es exclusivo de Orellana) -----
+  let sedes = SEDES_DATA;
+  try {
+    sedes = await fetchSedes(sede.id);
+  } catch (error) {
+    console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
+  }
+
   const tbody = document.getElementById("selectorTableBody");
   const searchInput = document.getElementById("buscarSedeInput");
   const panelEmpty = document.getElementById("panelEmpty");
@@ -24,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderLiveTable() {
     const liveBody = document.getElementById("liveTableBody");
-    liveBody.innerHTML = SEDES_DATA.map(
+    liveBody.innerHTML = sedes.map(
       (s) => `
       <tr>
         <td>${s.id}</td>
@@ -59,7 +67,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function seleccionarSede(id) {
-    const s = SEDES_DATA.find((row) => row.id === id);
+    const s = sedes.find((row) => row.id === id);
     if (!s) return;
 
     document.getElementById("panelTitulo").textContent = `Editar sede — ${s.nombreSede} (${s.id})`;
@@ -83,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("cancelarBtn").addEventListener("click", limpiarSeleccion);
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
     const id = form.dataset.editingId;
@@ -97,24 +105,31 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const s = SEDES_DATA.find((row) => row.id === id);
-    if (s) Object.assign(s, { nombreSede, ciudad, direccion });
-
     errorBox.classList.remove("visible");
-    renderLiveTable();
-    renderTabla(SEDES_DATA);
-    limpiarSeleccion();
+
+    try {
+      const actualizada = await updateSede(id, { nombreSede, ciudad, direccion }, sede.id);
+      const s = sedes.find((row) => row.id === id);
+      if (s) Object.assign(s, actualizada);
+
+      renderLiveTable();
+      renderTabla(sedes);
+      limpiarSeleccion();
+    } catch (error) {
+      errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;
+      errorBox.classList.add("visible");
+    }
   });
 
   searchInput.addEventListener("input", () => {
     const texto = searchInput.value.trim().toLowerCase();
-    const filtrados = SEDES_DATA.filter(
+    const filtrados = sedes.filter(
       (s) => !texto || `${s.id} ${s.nombreSede} ${s.ciudad}`.toLowerCase().includes(texto)
     );
     renderTabla(filtrados);
   });
 
-  renderTabla(SEDES_DATA);
+  renderTabla(sedes);
   renderLiveTable();
 
   const idParam = new URLSearchParams(window.location.search).get("id");

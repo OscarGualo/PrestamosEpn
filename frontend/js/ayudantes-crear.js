@@ -16,8 +16,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ----- Conexión real al backend (Ayudantes solo existe en Orellana) -----
+  // También se trae la lista de ayudantes real, para el chequeo de cédula
+  // duplicada antes de crear.
   try {
-    data.encargados = await fetchEncargados(sede.id);
+    [data.encargados, data.ayudantes] = await Promise.all([fetchEncargados(sede.id), fetchAyudantes(sede.id)]);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
