@@ -13,8 +13,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ----- Conexión real al backend (ambas sedes; El Bosque es solo lectura) -----
+  // Se traen también los préstamos para que la columna "Préstamos" y la stat
+  // "Con préstamos activos" cuenten sobre datos reales, no sobre el mock.
   try {
-    data.estudiantes = await fetchEstudiantes(sede.id);
+    [data.estudiantes, data.prestamos] = await Promise.all([
+      fetchEstudiantes(sede.id),
+      fetchPrestamos(sede.id),
+    ]);
     console.log(`✅ Estudiantes cargados desde la base de datos real de ${sede.nombreCorto}.`);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);

@@ -25,6 +25,7 @@ function mapLaptopRow(row) {
     procesador: row.procesador,
     disponibilidad: row.disponibilidad === "Disponible" ? "Disponible" : "Ocupada",
     estado: row.estado_fisico,
+    idSede: row.id_sede_laptop,
   };
 }
 
@@ -323,11 +324,11 @@ async function fetchPrestamos(idSede) {
   return datos.map(mapPrestamoRow);
 }
 
-async function createPrestamo({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo }, idSede) {
+async function createPrestamo({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo, fechaDevolucion }, idSede) {
   const respuesta = await fetch(`${API_BASE_URL}/prestamos`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo, idSede }),
+    body: JSON.stringify({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo, fechaDevolucion, idSede }),
   });
 
   if (!respuesta.ok) {

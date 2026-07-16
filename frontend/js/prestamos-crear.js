@@ -54,9 +54,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     const codigoEstudiante = document.getElementById("estudianteInput").value.trim();
     const cedulaEncargado = encargadoSelect.value;
     const fechaPrestamo = fechaInput.value;
+    const fechaDevolucion = document.getElementById("fechaDevolucionInput").value;
 
-    if (!idLaptop || !codigoEstudiante || !cedulaEncargado || !fechaPrestamo) {
+    if (!idLaptop || !codigoEstudiante || !cedulaEncargado || !fechaPrestamo || !fechaDevolucion) {
       errorText.textContent = "Complete todos los campos requeridos antes de guardar.";
+      errorBox.classList.add("visible");
+      return;
+    }
+
+    if (fechaDevolucion < fechaPrestamo) {
+      errorText.textContent = "La fecha de devolución no puede ser anterior a la fecha de préstamo.";
       errorBox.classList.add("visible");
       return;
     }
@@ -70,7 +77,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     errorBox.classList.remove("visible");
 
     try {
-      await createPrestamo({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo }, sede.id);
+      await createPrestamo({ idLaptop, codigoEstudiante, cedulaEncargado, fechaPrestamo, fechaDevolucion }, sede.id);
       window.location.href = "prestamos.html";
     } catch (error) {
       errorText.textContent = `No se pudo crear el préstamo: ${error.message}`;

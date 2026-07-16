@@ -59,7 +59,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     if (laptops.length === 0) {
-      tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No se encontraron laptops con ese criterio.</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No se encontraron laptops con ese criterio.</td></tr>`;
       return;
     }
 
@@ -71,16 +71,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>
             <div class="laptop-cell">
               <span class="laptop-avatar">${l.marca.charAt(0).toUpperCase()}</span>
-              <div class="laptop-cell-text">
-                <div class="marca">${l.marca}</div>
-                <div class="modelo">${l.modelo}</div>
-              </div>
+              <span>${l.marca}</span>
             </div>
           </td>
-          <td>${l.procesador}</td>
+          <td>${l.modelo}</td>
           <td>${l.ram}</td>
+          <td>${l.procesador}</td>
           <td><span class="badge ${disponibilidadBadgeClass(l.disponibilidad)}">${l.disponibilidad}</span></td>
           <td><span class="badge ${estadoBadgeClass(l.estado)}">${l.estado}</span></td>
+          <td>${l.idSede ?? sede.id}</td>
           <td>
             <div class="table-actions">
               <a class="table-action-btn" title="Ver detalle" href="laptops-detalle.html?id=${l.id}">${svgIcon("eye")}</a>
