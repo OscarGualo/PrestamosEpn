@@ -50,6 +50,21 @@ async function fetchLaptops(idSede) {
 }
 
 /**
+ * Obtiene las laptops de AMBAS sedes combinadas, vía la vista particionada
+ * V_laptop (consultada siempre a través del nodo Orellana en el backend).
+ */
+async function fetchLaptopsTodas() {
+  const respuesta = await fetch(`${API_BASE_URL}/laptops/todas`);
+
+  if (!respuesta.ok) {
+    throw new Error(`Error del servidor: ${respuesta.status}`);
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapLaptopRow);
+}
+
+/**
  * Crea una laptop en el backend real (nodo idSede).
  * disponibilidad e id_laptop los asigna el backend.
  */
@@ -319,6 +334,21 @@ function mapPrestamoRow(row) {
 
 async function fetchPrestamos(idSede) {
   const respuesta = await fetch(`${API_BASE_URL}/prestamos?sede=${idSede}`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapPrestamoRow);
+}
+
+/**
+ * Obtiene los préstamos de AMBAS sedes combinados, vía la vista particionada
+ * V_prestamo (consultada siempre a través del nodo Orellana en el backend).
+ */
+async function fetchPrestamosTodas() {
+  const respuesta = await fetch(`${API_BASE_URL}/prestamos/todas`);
 
   if (!respuesta.ok) {
     throw new Error(await leerError(respuesta));
