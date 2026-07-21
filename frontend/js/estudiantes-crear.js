@@ -7,14 +7,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Registrar estudiante — ${sede.nombreCorto}`,
   });
 
-  if (sede.id !== "01") {
-    document.getElementById("appContent").innerHTML = `
-      <div class="card card-pad" style="text-align:center; color: var(--color-text-muted);">
-        Este módulo no está disponible para la Sede El Bosque.
-      </div>`;
-    return;
-  }
-
   // ----- Conexión real al backend (para el chequeo de código duplicado) -----
   try {
     data.estudiantes = await fetchEstudiantes(sede.id);

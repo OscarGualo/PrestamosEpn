@@ -8,10 +8,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Consultar registro — ${sede.nombreCorto}`,
   });
 
-  if (!esOrellana) {
-    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
-  }
-
   // ----- Conexión real al backend (ambas sedes; El Bosque es solo lectura) -----
   // Se traen también los préstamos para el "Historial préstamos" y el badge
   // de préstamos de la tabla, que deben reflejar datos reales, no el mock.
