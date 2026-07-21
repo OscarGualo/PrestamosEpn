@@ -112,7 +112,6 @@ router.post("/", async (req, res) => {
 
     const pool = await getPoolForSede(idSede);
     const tablaLaptop = `Laptop_${idSede}`;
-    const tablaPrestamo = `Prestamo_${idSede}`;
     const tablaEncargado = `Encargado_General_${idSede}`;
 
     const laptop = await pool
@@ -146,31 +145,48 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "No existe un encargado registrado con esa cédula en este nodo." });
     }
 
-    const transaction = new sql.Transaction(pool);
-    await transaction.begin();
+    // El préstamo se inserta siempre vía V_prestamo (vista particionada), a
+    // través de poolOrellana: SQL Server enruta la fila a Prestamo_01 o
+    // Prestamo_02 automáticamente según el CHECK de id_sede_laptop, usando el
+    // Linked Server configurado entre ambos nodos (mismo patrón ya validado
+    // en laptops.routes.js: sin OUTPUT contra la vista particionada, con
+    // SET XACT_ABORT ON antes de escribir a través del Linked Server, y sin
+    // transacción explícita para no arriesgar una promoción a MSDTC).
+    //
+    // Como esa escritura y la actualización de disponibilidad de la laptop
+    // (que sigue siendo local a la sede, sin pasar por ninguna vista) ya no
+    // pueden compartir una transacción real, se marca la laptop Ocupada
+    // PRIMERO (con un UPDATE atómico condicionado a que siga Disponible, que
+    // además cumple el rol de re-chequeo de concurrencia que antes hacía el
+    // WITH (UPDLOCK, HOLDLOCK)); si luego el insert del préstamo falla, se
+    // compensa revirtiendo la laptop a Disponible.
+    const poolOrellana = await getPoolForSede("01");
 
-    try {
-      // Re-chequeo con lock, dentro de la transacción, para evitar dos préstamos
-      // simultáneos sobre la misma laptop.
-      const laptopLock = await new sql.Request(transaction)
-        .input("id", sql.Int, idLaptop)
-        .query(`SELECT disponibilidad FROM ${tablaLaptop} WITH (UPDLOCK, HOLDLOCK) WHERE id_laptop = @id`);
+    const bloqueo = await pool
+      .request()
+      .input("id", sql.Int, idLaptop)
+      .query(`UPDATE ${tablaLaptop} SET disponibilidad = 'Ocupado' WHERE id_laptop = @id AND disponibilidad = 'Disponible'`);
 
-      if (laptopLock.recordset.length === 0 || laptopLock.recordset[0].disponibilidad !== "Disponible") {
-        await transaction.rollback();
-        return res.status(400).json({ error: "La laptop seleccionada no está disponible." });
-      }
+    if (bloqueo.rowsAffected[0] === 0) {
+      return res.status(400).json({ error: "La laptop seleccionada no está disponible." });
+    }
 
-      const nroResultado = await new sql.Request(transaction)
-        .input("id", sql.Int, idLaptop)
+    const calcularSiguienteNro = async () => {
+      const r = await poolOrellana
+        .request()
+        .input("idLaptop", sql.Int, idLaptop)
+        .input("idSede", sql.Char(2), idSede)
         .query(`
           SELECT ISNULL(MAX(nro_prestamo), 0) + 1 AS siguiente
-          FROM ${tablaPrestamo} WITH (UPDLOCK, HOLDLOCK)
-          WHERE id_laptop_prestamo = @id
+          FROM V_prestamo
+          WHERE id_laptop_prestamo = @idLaptop AND id_sede_laptop = @idSede
         `);
-      const nro = nroResultado.recordset[0].siguiente;
+      return r.recordset[0].siguiente;
+    };
 
-      const insertado = await new sql.Request(transaction)
+    const insertarPrestamo = (nro) =>
+      poolOrellana
+        .request()
         .input("idLaptop", sql.Int, idLaptop)
         .input("nro", sql.Int, nro)
         .input("idSede", sql.Char(2), idSede)
@@ -179,21 +195,43 @@ router.post("/", async (req, res) => {
         .input("codigo", sql.VarChar, codigoEstudiante)
         .input("cedula", sql.VarChar, cedulaEncargado)
         .query(`
-          INSERT INTO ${tablaPrestamo} (id_laptop_prestamo, nro_prestamo, id_sede_laptop, fecha_prestamo, fecha_devolucion, estado_prestamo, codigo_unico_estudiante, cedula_encargado_prestamo)
-          OUTPUT INSERTED.*
+          SET XACT_ABORT ON;
+          INSERT INTO V_prestamo (id_laptop_prestamo, nro_prestamo, id_sede_laptop, fecha_prestamo, fecha_devolucion, estado_prestamo, codigo_unico_estudiante, cedula_encargado_prestamo)
           VALUES (@idLaptop, @nro, @idSede, @fechaPrestamo, @fechaDevolucion, 'Activo', @codigo, @cedula)
         `);
 
-      await new sql.Request(transaction)
-        .input("id", sql.Int, idLaptop)
-        .query(`UPDATE ${tablaLaptop} SET disponibilidad = 'Ocupado' WHERE id_laptop = @id`);
-
-      await transaction.commit();
-      res.status(201).json(mapPrestamoRow(insertado.recordset[0]));
+    let nro = await calcularSiguienteNro();
+    try {
+      try {
+        await insertarPrestamo(nro);
+      } catch (error) {
+        if (error.number === 2627) {
+          nro = await calcularSiguienteNro();
+          await insertarPrestamo(nro);
+        } else {
+          throw error;
+        }
+      }
     } catch (error) {
-      await transaction.rollback();
+      try {
+        await pool.request().input("id", sql.Int, idLaptop).query(`UPDATE ${tablaLaptop} SET disponibilidad = 'Disponible' WHERE id_laptop = @id`);
+      } catch (errorCompensacion) {
+        console.error(
+          `❌ Inconsistencia: la laptop ${idLaptop} (sede ${idSede}) quedó Ocupado sin préstamo asociado tras un fallo de compensación:`,
+          errorCompensacion.message
+        );
+      }
       throw error;
     }
+
+    const creado = await poolOrellana
+      .request()
+      .input("idLaptop", sql.Int, idLaptop)
+      .input("nro", sql.Int, nro)
+      .input("idSede", sql.Char(2), idSede)
+      .query(`SELECT * FROM V_prestamo WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro AND id_sede_laptop = @idSede`);
+
+    res.status(201).json(mapPrestamoRow(creado.recordset[0]));
   } catch (error) {
     manejarError(res, "Error en POST /api/prestamos:", error);
   }
@@ -302,6 +340,26 @@ router.delete("/:id", async (req, res) => {
     res.json({ ok: true });
   } catch (error) {
     manejarError(res, "Error en DELETE /api/prestamos/:id:", error);
+  }
+});
+
+// ----- Listar todos los préstamos de ambas sedes (vista particionada V_prestamo) -----
+// V_prestamo es una vista particionada distribuida en SQL Server (Linked
+// Server entre Orellana y El Bosque), análoga a V_laptop. Se consulta
+// siempre desde poolOrellana: SQL Server resuelve la unión con El Bosque de
+// forma transparente a través del Linked Server.
+router.get("/todas", async (req, res) => {
+  try {
+    const pool = await getPoolForSede("01");
+    const resultado = await pool.request().query(`
+      SELECT id_laptop_prestamo, nro_prestamo, id_sede_laptop, fecha_prestamo, fecha_devolucion,
+             estado_prestamo, codigo_unico_estudiante, cedula_encargado_prestamo
+      FROM V_prestamo
+      ORDER BY id_sede_laptop, id_laptop_prestamo, nro_prestamo
+    `);
+    res.json(resultado.recordset.map(mapPrestamoRow));
+  } catch (error) {
+    manejarError(res, "Error en GET /api/prestamos/todas:", error);
   }
 });
 
