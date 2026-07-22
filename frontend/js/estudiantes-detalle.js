@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     [data.estudiantes, data.prestamos] = await Promise.all([
       fetchEstudiantes(sede.id),
-      fetchPrestamos(sede.id),
+      fetchPrestamosTodas(),
     ]);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
@@ -86,7 +86,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const historialBody = document.getElementById("historialTableBody");
     if (historial.length === 0) {
-      historialBody.innerHTML = `<tr class="empty-row"><td colspan="4">No hay historial de préstamos para este estudiante.</td></tr>`;
+      historialBody.innerHTML = `<tr class="empty-row"><td colspan="5">No hay historial de préstamos para este estudiante.</td></tr>`;
     } else {
       historialBody.innerHTML = historial
         .map(
@@ -94,6 +94,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <tr>
             <td>${p.id}</td>
             <td>${p.idLaptop}</td>
+            <td>${SEDES[p.idSedeLaptop]?.nombreCorto || p.idSedeLaptop}</td>
             <td>${formatFecha(p.fechaPrestamo)}</td>
             <td><span class="badge ${p.estado === "Activo" ? "badge-success" : "badge-neutral"}">${p.estado}</span></td>
           </tr>`

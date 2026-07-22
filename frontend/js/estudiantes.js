@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     [data.estudiantes, data.prestamos] = await Promise.all([
       fetchEstudiantes(sede.id),
-      fetchPrestamos(sede.id),
+      fetchPrestamosTodas(),
     ]);
     console.log(`✅ Estudiantes cargados desde la base de datos real de ${sede.nombreCorto}.`);
   } catch (error) {

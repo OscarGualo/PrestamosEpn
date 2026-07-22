@@ -8,12 +8,13 @@
  * Estudiante_General, así que el orden de escritura importa: insertar
  * General primero, borrar Confidencial primero.
  *
- * El Bosque tiene su propia Estudiante_General (réplica reducida, sin
- * cédula/carrera) pero es de solo lectura: Orellana es el nodo de gestión
- * del registro académico y administrativo del estudiante, El Bosque solo
- * la usa para poder contactarlo. Por eso GET sirve datos reales para
- * ambas sedes, pero POST/PUT/DELETE rechazan sede "02" con 403 — no es
- * backend pendiente, es una restricción de diseño intencional.
+ * Estudiante_General tiene replicación real de SQL Server configurada
+ * (Publicador = Orellana, Suscriptor = El Bosque): toda escritura sobre
+ * los campos generales SIEMPRE se hace contra Orellana, sin importar
+ * desde qué sede se dispare la acción — la copia local de El Bosque la
+ * mantiene al día el propio agente de replicación, nunca la app. Escribir
+ * directamente en la copia de El Bosque no se propaga hacia Orellana y
+ * puede entrar en conflicto con el siguiente ciclo de sincronización.
  */
 
 const express = require("express");
@@ -91,61 +92,17 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ error: "Faltan campos requeridos" });
   }
 
-  if (idSede === "01") {
-    const pool = await getPoolForSede(idSede);
-    const transaction = new sql.Transaction(pool);
-
-    try {
-      await transaction.begin();
-
-      await new sql.Request(transaction)
-        .input("codigo", sql.VarChar, codigo)
-        .input("nombre", sql.VarChar, nombre)
-        .input("apellido", sql.VarChar, apellido)
-        .input("correo", sql.VarChar, correo)
-        .query(`
-          INSERT INTO Estudiante_General (codigo_unico, nombre_estudiante, apellido_estudiante, correo_institucional)
-          VALUES (@codigo, @nombre, @apellido, @correo)
-        `);
-
-      await new sql.Request(transaction)
-        .input("codigo", sql.VarChar, codigo)
-        .input("cedula", sql.VarChar, cedula)
-        .input("carrera", sql.VarChar, carrera)
-        .query(`
-          INSERT INTO Estudiante_Confidencial (codigo_unico, cedula_estudiante, carrera)
-          VALUES (@codigo, @cedula, @carrera)
-        `);
-
-      await transaction.commit();
-      res.status(201).json({
-        codigo_unico: codigo,
-        nombre_estudiante: nombre,
-        apellido_estudiante: apellido,
-        correo_institucional: correo,
-        cedula_estudiante: cedula,
-        carrera,
-      });
-    } catch (error) {
-      await transaction.rollback();
-      manejarError(res, "Error en POST /api/estudiantes:", error);
-    }
-    return;
-  }
-
-  // ----- Sede "02" (El Bosque) -----
-  // Estudiante_Confidencial tiene un FK (fk_est_conf_est_gen) hacia la propia
-  // Estudiante_General de Orellana, así que además de la fila operativa local
-  // en El Bosque hace falta crear también la fila general en Orellana para
-  // poder insertar la fila confidencial. Esto es coherente con que Orellana
-  // es el "nodo de gestión" del registro completo del estudiante.
-  const poolOrellana = await getPoolForSede("01");
-  const transactionOrellana = new sql.Transaction(poolOrellana);
+  // Estudiante_General tiene replicación real (Publicador Orellana →
+  // Suscriptor El Bosque): la escritura siempre va contra Orellana, sin
+  // importar la sede que dispare la creación. La réplica de El Bosque la
+  // actualiza el propio agente de replicación.
+  const pool = await getPoolForSede("01");
+  const transaction = new sql.Transaction(pool);
 
   try {
-    await transactionOrellana.begin();
+    await transaction.begin();
 
-    await new sql.Request(transactionOrellana)
+    await new sql.Request(transaction)
       .input("codigo", sql.VarChar, codigo)
       .input("nombre", sql.VarChar, nombre)
       .input("apellido", sql.VarChar, apellido)
@@ -155,7 +112,7 @@ router.post("/", async (req, res) => {
         VALUES (@codigo, @nombre, @apellido, @correo)
       `);
 
-    await new sql.Request(transactionOrellana)
+    await new sql.Request(transaction)
       .input("codigo", sql.VarChar, codigo)
       .input("cedula", sql.VarChar, cedula)
       .input("carrera", sql.VarChar, carrera)
@@ -164,44 +121,22 @@ router.post("/", async (req, res) => {
         VALUES (@codigo, @cedula, @carrera)
       `);
 
-    await transactionOrellana.commit();
-  } catch (error) {
-    await transactionOrellana.rollback();
-    return manejarError(res, "Error en POST /api/estudiantes (Orellana, sede 02):", error);
-  }
+    await transaction.commit();
 
-  try {
-    const poolElBosque = await getPoolForSede("02");
-    await poolElBosque
-      .request()
-      .input("codigo", sql.VarChar, codigo)
-      .input("nombre", sql.VarChar, nombre)
-      .input("apellido", sql.VarChar, apellido)
-      .input("correo", sql.VarChar, correo)
-      .query(`
-        INSERT INTO Estudiante_General (codigo_unico, nombre_estudiante, apellido_estudiante, correo_institucional)
-        VALUES (@codigo, @nombre, @apellido, @correo)
-      `);
-
-    res.status(201).json({
+    const respuesta = {
       codigo_unico: codigo,
       nombre_estudiante: nombre,
       apellido_estudiante: apellido,
       correo_institucional: correo,
-    });
-  } catch (error) {
-    // Compensación: el registro en El Bosque falló, se deshace lo insertado
-    // en Orellana (Confidencial primero, por la FK hacia General).
-    try {
-      const compensacion = new sql.Transaction(poolOrellana);
-      await compensacion.begin();
-      await new sql.Request(compensacion).input("codigo", sql.VarChar, codigo).query("DELETE FROM Estudiante_Confidencial WHERE codigo_unico = @codigo");
-      await new sql.Request(compensacion).input("codigo", sql.VarChar, codigo).query("DELETE FROM Estudiante_General WHERE codigo_unico = @codigo");
-      await compensacion.commit();
-    } catch (errorCompensacion) {
-      console.error(`❌ Inconsistencia: no se pudo revertir Orellana tras fallo al crear estudiante ${codigo} en El Bosque:`, errorCompensacion.message);
+    };
+    if (idSede === "01") {
+      respuesta.cedula_estudiante = cedula;
+      respuesta.carrera = carrera;
     }
-    manejarError(res, "Error en POST /api/estudiantes (El Bosque, sede 02):", error);
+    res.status(201).json(respuesta);
+  } catch (error) {
+    await transaction.rollback();
+    manejarError(res, "Error en POST /api/estudiantes:", error);
   }
 });
 
@@ -215,18 +150,21 @@ router.put("/:codigo", async (req, res) => {
   const { codigo } = req.params;
 
   if (idSede === "02") {
-    // El Bosque solo edita sus 4 campos locales; cédula/carrera son
+    // El Bosque solo edita sus 4 campos generales; cédula/carrera son
     // exclusivas de Orellana y no se tocan desde este nodo (igual que
     // Encargados: los campos administrativos no son editables desde El
-    // Bosque tras la creación).
+    // Bosque tras la creación). La escritura va siempre contra Orellana
+    // (Publicador de la replicación real de Estudiante_General) — nunca
+    // contra la copia local de El Bosque, que solo la actualiza el agente
+    // de replicación.
     const { nombre, apellido, correo } = req.body;
     if (!nombre || !apellido || !correo) {
       return res.status(400).json({ error: "Faltan campos requeridos" });
     }
 
     try {
-      const poolElBosque = await getPoolForSede("02");
-      const resultado = await poolElBosque
+      const poolOrellana = await getPoolForSede("01");
+      const resultado = await poolOrellana
         .request()
         .input("codigo", sql.VarChar, codigo)
         .input("nombre", sql.VarChar, nombre)
@@ -322,9 +260,13 @@ router.delete("/:codigo", async (req, res) => {
     const { codigo } = req.params;
 
     if (idSede === "02") {
+      // El borrado va siempre contra Orellana (Publicador de la replicación
+      // real de Estudiante_General) — la réplica local de El Bosque la
+      // limpia el propio agente de replicación, no la app.
       const poolElBosque = await getPoolForSede("02");
+      const poolOrellana = await getPoolForSede("01");
 
-      const existe = await poolElBosque.request().input("codigo", sql.VarChar, codigo).query("SELECT codigo_unico FROM Estudiante_General WHERE codigo_unico = @codigo");
+      const existe = await poolOrellana.request().input("codigo", sql.VarChar, codigo).query("SELECT codigo_unico FROM Estudiante_General WHERE codigo_unico = @codigo");
       if (existe.recordset.length === 0) {
         return res.status(404).json({ error: "Estudiante no encontrado" });
       }
@@ -338,22 +280,23 @@ router.delete("/:codigo", async (req, res) => {
         return res.status(400).json({ error: "No se puede eliminar: este estudiante tiene préstamos registrados en su historial." });
       }
 
-      await poolElBosque.request().input("codigo", sql.VarChar, codigo).query("DELETE FROM Estudiante_General WHERE codigo_unico = @codigo");
-
-      // Compensación: borrar también el registro completo en Orellana para
-      // mantener la entidad consistente (Confidencial primero, por la FK).
+      const transaction = new sql.Transaction(poolOrellana);
+      await transaction.begin();
       try {
-        const poolOrellana = await getPoolForSede("01");
-        const compensacion = new sql.Transaction(poolOrellana);
-        await compensacion.begin();
-        await new sql.Request(compensacion).input("codigo", sql.VarChar, codigo).query("DELETE FROM Estudiante_Confidencial WHERE codigo_unico = @codigo");
-        await new sql.Request(compensacion).input("codigo", sql.VarChar, codigo).query("DELETE FROM Estudiante_General WHERE codigo_unico = @codigo");
-        await compensacion.commit();
-      } catch (errorCompensacion) {
-        console.error(`❌ Inconsistencia: se borró Estudiante_General de El Bosque pero falló el borrado en Orellana para código ${codigo}:`, errorCompensacion.message);
-      }
+        await new sql.Request(transaction)
+          .input("codigo", sql.VarChar, codigo)
+          .query("DELETE FROM Estudiante_Confidencial WHERE codigo_unico = @codigo");
 
-      return res.json({ ok: true });
+        await new sql.Request(transaction)
+          .input("codigo", sql.VarChar, codigo)
+          .query("DELETE FROM Estudiante_General WHERE codigo_unico = @codigo");
+
+        await transaction.commit();
+        return res.json({ ok: true });
+      } catch (error) {
+        await transaction.rollback();
+        throw error;
+      }
     }
 
     const pool = await getPoolForSede(idSede);
