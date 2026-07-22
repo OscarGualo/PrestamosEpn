@@ -350,6 +350,11 @@ router.put("/:id", async (req, res) => {
 });
 
 // ----- Eliminar préstamo (solo si no está Activo) -----
+// La verificación de existencia/estado sigue siendo una lectura local (mismo
+// dato físico, sin costo de cruzar el Linked Server para una simple
+// validación). El DELETE en sí va contra V_prestamo vía poolOrellana, para
+// que SQL Server lo enrute al fragmento correcto — mismas reglas que el
+// resto de escrituras contra la vista (sin OUTPUT, SET XACT_ABORT ON).
 router.delete("/:id", async (req, res) => {
   try {
     const idSede = resolverSede(req.query.sede);
@@ -363,6 +368,7 @@ router.delete("/:id", async (req, res) => {
     }
 
     const pool = await getPoolForSede(idSede);
+    const poolOrellana = await getPoolForSede("01");
     const tablaPrestamo = `Prestamo_${idSede}`;
 
     const existente = await pool
@@ -378,11 +384,15 @@ router.delete("/:id", async (req, res) => {
       return res.status(400).json({ error: "No se puede eliminar un préstamo Activo." });
     }
 
-    await pool
+    await poolOrellana
       .request()
       .input("idLaptop", sql.Int, parsed.idLaptop)
       .input("nro", sql.Int, parsed.nro)
-      .query(`DELETE FROM ${tablaPrestamo} WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro`);
+      .input("idSede", sql.Char(2), idSede)
+      .query(`
+        SET XACT_ABORT ON;
+        DELETE FROM V_prestamo WHERE id_laptop_prestamo = @idLaptop AND nro_prestamo = @nro AND id_sede_laptop = @idSede
+      `);
 
     res.json({ ok: true });
   } catch (error) {
