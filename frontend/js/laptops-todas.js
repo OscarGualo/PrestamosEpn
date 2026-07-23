@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   const searchInput = document.getElementById("buscarLaptopInput");
-  const filtroSelect = document.getElementById("filtroDisponibilidad");
+  const filtroSelect = document.getElementById("filtroSede");
 
   function renderStats() {
     document.getElementById("statTotal").textContent = laptops.length;
@@ -52,7 +52,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       );
     }
     if (filtro !== "Todas") {
-      lista = lista.filter((l) => l.disponibilidad === filtro);
+      lista = lista.filter((l) => l.idSede === filtro);
     }
 
     if (lista.length === 0) {
