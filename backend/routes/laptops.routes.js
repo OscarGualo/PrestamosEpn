@@ -68,28 +68,71 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Faltan campos requeridos" });
     }
 
-    const pool = await getPoolForSede(idSede);
-    const tabla = `Laptop_${idSede}`;
+    // Se inserta siempre a través de V_laptop (vista particionada), vía el
+    // pool de Orellana: SQL Server enruta la fila a Laptop_01 o Laptop_02
+    // automáticamente según el CHECK de id_sede_laptop en cada tabla base,
+    // usando el Linked Server configurado entre ambos nodos.
+    //
+    // SQL Server prohíbe la cláusula OUTPUT cuando el destino de un INSERT
+    // es una vista particionada, así que acá no se puede resolver todo en
+    // una sola sentencia como antes (INSERT ... OUTPUT INSERTED.* contra
+    // Laptop_${idSede} directo). Se separa en pasos: calcular el siguiente
+    // id_laptop (filtrado por id_sede_laptop, para mantener la numeración
+    // independiente por sede), insertar sin OUTPUT, y hacer un SELECT aparte
+    // para devolver la fila creada.
+    //
+    // Sin transacción explícita: envolver el cálculo + insert en un
+    // BEGIN TRAN aquí arriesgaría que SQL Server promueva la transacción a
+    // distribuida (MSDTC) en cuanto tocara la tabla remota vía el Linked
+    // Server — algo que no está validado en este entorno. En su lugar, se
+    // usa la propia restricción de PK de Laptop_01/Laptop_02 como red de
+    // seguridad: si dos creaciones casi simultáneas calculan el mismo id
+    // (error SQL 2627, violación de clave primaria), se reintenta una vez.
+    const pool = await getPoolForSede("01");
+    
+    const calcularSiguienteId = async () => {
+      const r = await pool
+        .request()
+        .input("id_sede_laptop", sql.VarChar, idSede)
+        .query(`SELECT ISNULL(MAX(id_laptop), 0) + 1 AS siguiente FROM V_laptop WHERE id_sede_laptop = @id_sede_laptop`);
+      return r.recordset[0].siguiente;
+    };
 
-    // id_laptop es INT NOT NULL sin IDENTITY: hay que calcular el
-    // siguiente id nosotros mismos. El hint UPDLOCK, HOLDLOCK evita que dos
-    // inserts simultáneos calculen el mismo MAX(id_laptop) + 1.
-    const resultado = await pool
+    const insertarLaptop = (idLaptop) =>
+      pool
+        .request()
+        .input("id_laptop", sql.Int, idLaptop)
+        .input("marca", sql.VarChar, marca)
+        .input("modelo", sql.VarChar, modelo)
+        .input("procesador", sql.VarChar, procesador)
+        .input("memoria_ram", sql.VarChar, memoria_ram)
+        .input("estado_fisico", sql.VarChar, estado_fisico)
+        .input("id_sede_laptop", sql.VarChar, idSede)
+        .query(`
+          SET XACT_ABORT ON;
+          INSERT INTO V_laptop (id_laptop, marca, modelo, procesador, memoria_ram, disponibilidad, estado_fisico, id_sede_laptop)
+          VALUES (@id_laptop, @marca, @modelo, @procesador, @memoria_ram, 'Disponible', @estado_fisico, @id_sede_laptop)
+        `);
+
+    let idLaptop = await calcularSiguienteId();
+    try {
+      await insertarLaptop(idLaptop);
+    } catch (error) {
+      if (error.number === 2627) {
+        idLaptop = await calcularSiguienteId();
+        await insertarLaptop(idLaptop);
+      } else {
+        throw error;
+      }
+    }
+
+    const creada = await pool
       .request()
-      .input("marca", sql.VarChar, marca)
-      .input("modelo", sql.VarChar, modelo)
-      .input("procesador", sql.VarChar, procesador)
-      .input("memoria_ram", sql.VarChar, memoria_ram)
-      .input("estado_fisico", sql.VarChar, estado_fisico)
+      .input("id_laptop", sql.Int, idLaptop)
       .input("id_sede_laptop", sql.VarChar, idSede)
-      .query(`
-        INSERT INTO ${tabla} (id_laptop, marca, modelo, procesador, memoria_ram, disponibilidad, estado_fisico, id_sede_laptop)
-        OUTPUT INSERTED.*
-        SELECT ISNULL(MAX(id_laptop), 0) + 1, @marca, @modelo, @procesador, @memoria_ram, 'Disponible', @estado_fisico, @id_sede_laptop
-        FROM ${tabla} WITH (UPDLOCK, HOLDLOCK)
-      `);
+      .query(`SELECT * FROM V_laptop WHERE id_laptop = @id_laptop AND id_sede_laptop = @id_sede_laptop`);
 
-    res.status(201).json(resultado.recordset[0]);
+    res.status(201).json(creada.recordset[0]);
   } catch (error) {
     console.error("Error en POST /api/laptops:", error.message);
     res.status(500).json({ error: "Error creando laptop", detalle: error.message });
@@ -190,6 +233,27 @@ router.delete("/:id", async (req, res) => {
   } catch (error) {
     console.error("Error en DELETE /api/laptops/:id:", error.message);
     res.status(500).json({ error: "Error eliminando laptop", detalle: error.message });
+  }
+});
+
+// ----- Listar todas las laptops de ambas sedes (vista particionada V_laptop) -----
+// V_laptop es una vista particionada distribuida en SQL Server (Linked Server
+// entre Orellana y El Bosque), con CHECK en id_sede_laptop en cada tabla base
+// (Laptop_01 = '01', Laptop_02 = '02') como columna de partición. Se consulta
+// siempre desde poolOrellana: SQL Server resuelve la unión con El Bosque de
+// forma transparente a través del Linked Server.
+router.get("/todas", async (req, res) => {
+  try {
+    const pool = await getPoolForSede("01");
+    const resultado = await pool.request().query(`
+      SELECT id_laptop, marca, modelo, memoria_ram, procesador, disponibilidad, estado_fisico, id_sede_laptop
+      FROM V_laptop
+      ORDER BY id_sede_laptop, id_laptop
+    `);
+    res.json(resultado.recordset);
+  } catch (error) {
+    console.error("Error en GET /api/laptops/todas:", error.message);
+    res.status(500).json({ error: "Error consultando laptops de todas las sedes", detalle: error.message });
   }
 });
 

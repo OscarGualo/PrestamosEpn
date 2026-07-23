@@ -8,26 +8,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Consultar registro — ${sede.nombreCorto}`,
   });
 
-  // El tab "Datos Administrativos" es exclusivo de Orellana.
-  if (!esOrellana) {
-    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
-  }
+  // El tab "Datos Administrativos" ya no es exclusivo de Orellana.
 
   // ----- Conexión real al backend (ambas sedes) -----
   try {
-    data.encargados = await fetchEncargados(sede.id);
+    data.encargados = await fetchEncargadosCentralizado(sede.id);
     console.log(`✅ Encargados cargados desde la base de datos real de ${sede.nombreCorto}.`);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
-  document.getElementById("adminRows").style.display = esOrellana ? "block" : "none";
-  document.getElementById("adminNotice").style.display = esOrellana ? "none" : "block";
+  document.getElementById("adminRows").style.display = "block";
+  document.getElementById("adminNotice").style.display = "none";
 
   const thead = document.getElementById("tablaHead");
-  thead.innerHTML = esOrellana
-    ? `<tr><th>Cédula</th><th>Correo</th><th>Acciones</th></tr>`
-    : `<tr><th>Cédula</th><th>Teléfono</th><th>Acciones</th></tr>`;
+  thead.innerHTML = `<tr><th>Cédula</th><th>Correo</th><th>Acciones</th></tr>`;
 
   const tbody = document.getElementById("selectorTableBody");
   const searchInput = document.getElementById("buscarEncargadoInput");
@@ -45,7 +40,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         (enc) => `
         <tr>
           <td>${enc.cedula}</td>
-          <td>${esOrellana ? enc.correo : enc.telefono || "-"}</td>
+          <td>${enc.correo || "-"}</td>
           <td><div class="table-actions"><button type="button" class="btn btn-primary btn-sm" data-cedula="${enc.cedula}">Ver detalle</button></div></td>
         </tr>`
       )
@@ -63,13 +58,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("detCedula").textContent = enc.cedula;
     document.getElementById("detNombre").textContent = `${enc.nombre} ${enc.apellido}`;
     document.getElementById("detTelefono").textContent = enc.telefono || "-";
-    document.getElementById("detSede").textContent = sede.nombreCorto;
+    document.getElementById("detSede").textContent = enc.idSede === "01" ? "Rubén Orellana" : "El Bosque";
 
-    if (esOrellana) {
-      document.getElementById("detCorreo").textContent = enc.correo;
-      document.getElementById("detNivel").textContent = enc.nivelTitulo;
-      document.getElementById("detSalario").textContent = `$${enc.salario}`;
-    }
+    document.getElementById("detCorreo").textContent = enc.correo || "-";
+    document.getElementById("detNivel").textContent = enc.nivelTitulo || "-";
+    document.getElementById("detSalario").textContent = enc.salario ? `$${enc.salario}` : "-";
 
     document.getElementById("editarLink").href = `encargados-editar.html?cedula=${enc.cedula}`;
     document.getElementById("eliminarLink").href = `encargados-eliminar.html?cedula=${enc.cedula}`;

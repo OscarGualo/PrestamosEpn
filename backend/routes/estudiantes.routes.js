@@ -8,12 +8,13 @@
  * Estudiante_General, así que el orden de escritura importa: insertar
  * General primero, borrar Confidencial primero.
  *
- * El Bosque tiene su propia Estudiante_General (réplica reducida, sin
- * cédula/carrera) pero es de solo lectura: Orellana es el nodo de gestión
- * del registro académico y administrativo del estudiante, El Bosque solo
- * la usa para poder contactarlo. Por eso GET sirve datos reales para
- * ambas sedes, pero POST/PUT/DELETE rechazan sede "02" con 403 — no es
- * backend pendiente, es una restricción de diseño intencional.
+ * Estudiante_General tiene replicación real de SQL Server configurada
+ * (Publicador = Orellana, Suscriptor = El Bosque): toda escritura sobre
+ * los campos generales SIEMPRE se hace contra Orellana, sin importar
+ * desde qué sede se dispare la acción — la copia local de El Bosque la
+ * mantiene al día el propio agente de replicación, nunca la app. Escribir
+ * directamente en la copia de El Bosque no se propaga hacia Orellana y
+ * puede entrar en conflicto con el siguiente ciclo de sincronización.
  */
 
 const express = require("express");
@@ -85,16 +86,17 @@ router.post("/", async (req, res) => {
   if (!idSede) {
     return res.status(400).json({ error: "Sede inválida" });
   }
-  if (idSede === "02") {
-    return res.status(403).json({ error: "Este nodo es de solo lectura para Estudiantes. El registro académico se gestiona desde Rubén Orellana." });
-  }
 
   const { codigo, cedula, nombre, apellido, correo, carrera } = req.body;
   if (!codigo || !cedula || !nombre || !apellido || !correo || !carrera) {
     return res.status(400).json({ error: "Faltan campos requeridos" });
   }
 
-  const pool = await getPoolForSede(idSede);
+  // Estudiante_General tiene replicación real (Publicador Orellana →
+  // Suscriptor El Bosque): la escritura siempre va contra Orellana, sin
+  // importar la sede que dispare la creación. La réplica de El Bosque la
+  // actualiza el propio agente de replicación.
+  const pool = await getPoolForSede("01");
   const transaction = new sql.Transaction(pool);
 
   try {
@@ -120,14 +122,18 @@ router.post("/", async (req, res) => {
       `);
 
     await transaction.commit();
-    res.status(201).json({
+
+    const respuesta = {
       codigo_unico: codigo,
       nombre_estudiante: nombre,
       apellido_estudiante: apellido,
       correo_institucional: correo,
-      cedula_estudiante: cedula,
-      carrera,
-    });
+    };
+    if (idSede === "01") {
+      respuesta.cedula_estudiante = cedula;
+      respuesta.carrera = carrera;
+    }
+    res.status(201).json(respuesta);
   } catch (error) {
     await transaction.rollback();
     manejarError(res, "Error en POST /api/estudiantes:", error);
@@ -140,11 +146,52 @@ router.put("/:codigo", async (req, res) => {
   if (!idSede) {
     return res.status(400).json({ error: "Sede inválida" });
   }
-  if (idSede === "02") {
-    return res.status(403).json({ error: "Este nodo es de solo lectura para Estudiantes. El registro académico se gestiona desde Rubén Orellana." });
-  }
 
   const { codigo } = req.params;
+
+  if (idSede === "02") {
+    // El Bosque solo edita sus 4 campos generales; cédula/carrera son
+    // exclusivas de Orellana y no se tocan desde este nodo (igual que
+    // Encargados: los campos administrativos no son editables desde El
+    // Bosque tras la creación). La escritura va siempre contra Orellana
+    // (Publicador de la replicación real de Estudiante_General) — nunca
+    // contra la copia local de El Bosque, que solo la actualiza el agente
+    // de replicación.
+    const { nombre, apellido, correo } = req.body;
+    if (!nombre || !apellido || !correo) {
+      return res.status(400).json({ error: "Faltan campos requeridos" });
+    }
+
+    try {
+      const poolOrellana = await getPoolForSede("01");
+      const resultado = await poolOrellana
+        .request()
+        .input("codigo", sql.VarChar, codigo)
+        .input("nombre", sql.VarChar, nombre)
+        .input("apellido", sql.VarChar, apellido)
+        .input("correo", sql.VarChar, correo)
+        .query(`
+          UPDATE Estudiante_General
+          SET nombre_estudiante = @nombre, apellido_estudiante = @apellido, correo_institucional = @correo
+          WHERE codigo_unico = @codigo
+        `);
+
+      if (resultado.rowsAffected[0] === 0) {
+        return res.status(404).json({ error: "Estudiante no encontrado" });
+      }
+
+      res.json({
+        codigo_unico: codigo,
+        nombre_estudiante: nombre,
+        apellido_estudiante: apellido,
+        correo_institucional: correo,
+      });
+    } catch (error) {
+      manejarError(res, "Error en PUT /api/estudiantes/:codigo (sede 02):", error);
+    }
+    return;
+  }
+
   const { nombre, apellido, correo, carrera } = req.body;
   if (!nombre || !apellido || !correo || !carrera) {
     return res.status(400).json({ error: "Faltan campos requeridos" });
@@ -209,11 +256,49 @@ router.delete("/:codigo", async (req, res) => {
     if (!idSede) {
       return res.status(400).json({ error: "Sede inválida" });
     }
-    if (idSede === "02") {
-      return res.status(403).json({ error: "Este nodo es de solo lectura para Estudiantes. El registro académico se gestiona desde Rubén Orellana." });
-    }
 
     const { codigo } = req.params;
+
+    if (idSede === "02") {
+      // El borrado va siempre contra Orellana (Publicador de la replicación
+      // real de Estudiante_General) — la réplica local de El Bosque la
+      // limpia el propio agente de replicación, no la app.
+      const poolElBosque = await getPoolForSede("02");
+      const poolOrellana = await getPoolForSede("01");
+
+      const existe = await poolOrellana.request().input("codigo", sql.VarChar, codigo).query("SELECT codigo_unico FROM Estudiante_General WHERE codigo_unico = @codigo");
+      if (existe.recordset.length === 0) {
+        return res.status(404).json({ error: "Estudiante no encontrado" });
+      }
+
+      const conPrestamos = await poolElBosque
+        .request()
+        .input("codigo", sql.VarChar, codigo)
+        .query("SELECT TOP 1 1 AS existe FROM Prestamo_02 WHERE codigo_unico_estudiante = @codigo");
+
+      if (conPrestamos.recordset.length > 0) {
+        return res.status(400).json({ error: "No se puede eliminar: este estudiante tiene préstamos registrados en su historial." });
+      }
+
+      const transaction = new sql.Transaction(poolOrellana);
+      await transaction.begin();
+      try {
+        await new sql.Request(transaction)
+          .input("codigo", sql.VarChar, codigo)
+          .query("DELETE FROM Estudiante_Confidencial WHERE codigo_unico = @codigo");
+
+        await new sql.Request(transaction)
+          .input("codigo", sql.VarChar, codigo)
+          .query("DELETE FROM Estudiante_General WHERE codigo_unico = @codigo");
+
+        await transaction.commit();
+        return res.json({ ok: true });
+      } catch (error) {
+        await transaction.rollback();
+        throw error;
+      }
+    }
+
     const pool = await getPoolForSede(idSede);
 
     const existe = await pool

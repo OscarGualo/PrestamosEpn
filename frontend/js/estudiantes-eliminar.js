@@ -7,13 +7,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Actualizar registro maestro — ${sede.nombreCorto}`,
   });
 
-  if (sede.id !== "01") {
-    document.getElementById("appContent").innerHTML = `
-      <div class="card card-pad" style="text-align:center; color: var(--color-text-muted);">
-        Este módulo no está disponible para la Sede El Bosque.
-      </div>`;
-    return;
-  }
+  const esOrellana = sede.id === "01";
+
+  document.getElementById("tablaHead").innerHTML = esOrellana
+    ? `<tr><th>Código Único</th><th>Nombre</th><th>Carrera</th><th>Préstamos Activos</th><th>Acciones</th></tr>`
+    : `<tr><th>Código Único</th><th>Nombre</th><th>Préstamos Activos</th><th>Acciones</th></tr>`;
 
   let maestro = data.estudiantes;
   let prestamosOrellana = MOCK_DATA["01"].prestamos;
@@ -51,8 +49,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   let codigoSeleccionado = null;
 
   function renderTabla(lista) {
+    const colspan = esOrellana ? 5 : 4;
     if (lista.length === 0) {
-      tbody.innerHTML = `<tr class="empty-row"><td colspan="5">No se encontraron estudiantes con ese filtro.</td></tr>`;
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="${colspan}">No se encontraron estudiantes con ese filtro.</td></tr>`;
       return;
     }
 
@@ -69,11 +68,13 @@ document.addEventListener("DOMContentLoaded", async () => {
              </button>`
           : `<span class="no-disponible-text">No disponible</span>`;
 
+        const columnaCarrera = esOrellana ? `<td>${e.carrera}</td>` : "";
+
         return `
         <tr>
           <td>${e.codigo}</td>
           <td>${e.nombre} ${e.apellido}</td>
-          <td>${e.carrera}</td>
+          ${columnaCarrera}
           <td><span class="badge ${activos > 0 ? "badge-danger" : "badge-neutral"}">${activos > 0 ? `${activos} activo${activos === 1 ? "" : "s"}` : "Ninguno"}</span></td>
           <td><div class="table-actions">${accion}</div></td>
         </tr>`;
@@ -91,7 +92,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     codigoSeleccionado = codigo;
     document.getElementById("confirmNombre").textContent = `${est.nombre} ${est.apellido}`;
-    document.getElementById("confirmDetalle").textContent = `${est.codigo} · ${est.carrera}`;
+    document.getElementById("confirmDetalle").textContent = esOrellana ? `${est.codigo} · ${est.carrera}` : est.codigo;
 
     deleteError.classList.remove("visible");
     panelEmpty.style.display = "none";

@@ -8,25 +8,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Actualizar registros — ${sede.nombreCorto}`,
   });
 
-  // El tab "Datos Administrativos" es exclusivo de Orellana.
-  if (!esOrellana) {
-    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
-  }
+  // El tab "Datos Administrativos" ya no es exclusivo de Orellana.
 
   // ----- Conexión real al backend (ambas sedes) -----
   // Se traen también los préstamos: el bloqueo de "no eliminar si tiene
   // préstamos activos" debe reflejar la BD real, no el mock.
   try {
-    [data.encargados, data.prestamos] = await Promise.all([fetchEncargados(sede.id), fetchPrestamos(sede.id)]);
+    [data.encargados, data.prestamos] = await Promise.all([fetchEncargadosCentralizado(sede.id), fetchPrestamos(sede.id)]);
     console.log(`✅ Encargados cargados desde la base de datos real de ${sede.nombreCorto}.`);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
   const thead = document.getElementById("tablaHead");
-  thead.innerHTML = esOrellana
-    ? `<tr><th>Cédula</th><th>Nombre</th><th>Correo</th><th>Préstamos Activos</th><th>Acciones</th></tr>`
-    : `<tr><th>Cédula</th><th>Nombre</th><th>Teléfono</th><th>Préstamos Activos</th><th>Acciones</th></tr>`;
+  thead.innerHTML = `<tr><th>Cédula</th><th>Nombre</th><th>Correo</th><th>Préstamos Activos</th><th>Acciones</th></tr>`;
 
   const tbody = document.getElementById("selectorTableBody");
   const searchInput = document.getElementById("buscarEncargadoInput");
@@ -65,7 +60,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <tr>
           <td>${enc.cedula}</td>
           <td>${enc.nombre} ${enc.apellido}</td>
-          <td>${esOrellana ? enc.correo : enc.telefono || "-"}</td>
+          <td>${enc.correo || "-"}</td>
           <td><span class="badge ${activos > 0 ? "badge-danger" : "badge-neutral"}">${activos} activo${activos === 1 ? "" : "s"}</span></td>
           <td><div class="table-actions">${accion}</div></td>
         </tr>`;
@@ -83,9 +78,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     cedulaSeleccionada = cedula;
     document.getElementById("confirmNombre").textContent = `${enc.nombre} ${enc.apellido}`;
-    document.getElementById("confirmDetalle").textContent = esOrellana
-      ? `${enc.cedula} · ${enc.nivelTitulo} · $${enc.salario}`
-      : `${enc.cedula} · ${enc.telefono || "sin teléfono"}`;
+    document.getElementById("confirmDetalle").textContent = `${enc.cedula} · ${enc.nivelTitulo || "-"} · ${enc.salario ? '$' + enc.salario : "-"}`;
 
     deleteError.classList.remove("visible");
     panelEmpty.style.display = "none";

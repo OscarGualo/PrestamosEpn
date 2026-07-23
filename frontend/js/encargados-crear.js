@@ -8,12 +8,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Registrar encargado — ${sede.nombreCorto}`,
   });
 
-  // El tab "Datos Administrativos" es exclusivo de Orellana.
-  if (!esOrellana) {
-    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
-  }
+  // El tab "Datos Administrativos" ya no es exclusivo de Orellana.
 
-  document.getElementById("sedeBox").textContent = `${sede.id} — ${sede.nombreCorto}`;
+  document.getElementById("sedeSelect").value = sede.id;
 
   // ----- Conexión real al backend (para el chequeo de cédula duplicada) -----
   try {
@@ -64,6 +61,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const correo = document.getElementById("correoInput").value.trim();
     const nivelTitulo = document.getElementById("nivelSelect").value;
     const salario = document.getElementById("salarioInput").value;
+    const idSedeEncargado = document.getElementById("sedeSelect").value;
 
     if (!correo || !nivelTitulo || !salario) {
       errorText.textContent = "Complete todos los campos requeridos antes de guardar.";
@@ -79,6 +77,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       correo,
       nivelTitulo,
       salario: Number(salario),
+      idSedeEncargado,
     };
 
     errorBox.classList.remove("visible");

@@ -8,17 +8,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Consultar registro — ${sede.nombreCorto}`,
   });
 
-  if (!esOrellana) {
-    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
-  }
-
   // ----- Conexión real al backend (ambas sedes; El Bosque es solo lectura) -----
   // Se traen también los préstamos para el "Historial préstamos" y el badge
   // de préstamos de la tabla, que deben reflejar datos reales, no el mock.
   try {
     [data.estudiantes, data.prestamos] = await Promise.all([
       fetchEstudiantes(sede.id),
-      fetchPrestamos(sede.id),
+      fetchPrestamosTodas(),
     ]);
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
@@ -90,7 +86,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const historialBody = document.getElementById("historialTableBody");
     if (historial.length === 0) {
-      historialBody.innerHTML = `<tr class="empty-row"><td colspan="4">No hay historial de préstamos para este estudiante.</td></tr>`;
+      historialBody.innerHTML = `<tr class="empty-row"><td colspan="5">No hay historial de préstamos para este estudiante.</td></tr>`;
     } else {
       historialBody.innerHTML = historial
         .map(
@@ -98,6 +94,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <tr>
             <td>${p.id}</td>
             <td>${p.idLaptop}</td>
+            <td>${SEDES[p.idSedeLaptop]?.nombreCorto || p.idSedeLaptop}</td>
             <td>${formatFecha(p.fechaPrestamo)}</td>
             <td><span class="badge ${p.estado === "Activo" ? "badge-success" : "badge-neutral"}">${p.estado}</span></td>
           </tr>`

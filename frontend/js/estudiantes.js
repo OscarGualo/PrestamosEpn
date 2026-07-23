@@ -8,17 +8,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Gestión de estudiantes — ${sede.nombreCorto}`,
   });
 
-  if (!esOrellana) {
-    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
-  }
-
   // ----- Conexión real al backend (ambas sedes; El Bosque es solo lectura) -----
   // Se traen también los préstamos para que la columna "Préstamos" y la stat
   // "Con préstamos activos" cuenten sobre datos reales, no sobre el mock.
   try {
     [data.estudiantes, data.prestamos] = await Promise.all([
       fetchEstudiantes(sede.id),
-      fetchPrestamos(sede.id),
+      fetchPrestamosTodas(),
     ]);
     console.log(`✅ Estudiantes cargados desde la base de datos real de ${sede.nombreCorto}.`);
   } catch (error) {

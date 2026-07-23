@@ -7,15 +7,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: `Actualizar registro maestro — ${sede.nombreCorto}`,
   });
 
-  if (sede.id !== "01") {
-    document.getElementById("appContent").innerHTML = `
-      <div class="card card-pad" style="text-align:center; color: var(--color-text-muted);">
-        Este módulo no está disponible para la Sede El Bosque.
-      </div>`;
-    return;
-  }
+  const esOrellana = sede.id === "01";
+  document.getElementById("campoCedula").style.display = esOrellana ? "" : "none";
+  document.getElementById("campoCarrera").style.display = esOrellana ? "" : "none";
 
-  // El registro maestro (con cédula/carrera) vive siempre en el nodo Orellana.
+  // El registro maestro (con cédula/carrera) vive siempre en el nodo Orellana;
+  // en El Bosque solo se editan los 4 campos locales.
   let maestro = data.estudiantes;
 
   // ----- Conexión real al backend -----
@@ -62,7 +59,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     document.getElementById("panelTitulo").textContent = `Editar — ${est.nombre} ${est.apellido}`;
     document.getElementById("codigoBox").textContent = est.codigo;
-    document.getElementById("cedulaBox").textContent = est.cedula;
+    document.getElementById("cedulaBox").textContent = est.cedula || "—";
     document.getElementById("nombreInput").value = est.nombre;
     document.getElementById("apellidoInput").value = est.apellido;
     document.getElementById("correoInput").value = est.correo;
@@ -92,7 +89,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const correo = document.getElementById("correoInput").value.trim();
     const carrera = document.getElementById("carreraSelect").value;
 
-    if (!nombre || !apellido || !correo || !carrera) {
+    if (!nombre || !apellido || !correo || (esOrellana && !carrera)) {
       errorText.textContent = "Complete todos los campos requeridos antes de guardar.";
       errorBox.classList.add("visible");
       return;
@@ -100,8 +97,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     errorBox.classList.remove("visible");
 
+    const payload = esOrellana ? { nombre, apellido, correo, carrera } : { nombre, apellido, correo };
+
     try {
-      await updateEstudiante(codigo, { nombre, apellido, correo, carrera }, sede.id);
+      await updateEstudiante(codigo, payload, sede.id);
       window.location.href = "estudiantes.html";
     } catch (error) {
       errorText.textContent = `No se pudo guardar el cambio: ${error.message}`;

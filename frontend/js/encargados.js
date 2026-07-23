@@ -1,32 +1,31 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const sede = getSedeActiva();
   const data = getMockSede(sede.id);
-  const esOrellana = sede.id === "01";
 
   renderAppLayout("encargados", {
     title: "Encargados",
-    subtitle: `Gestión de encargados — ${sede.nombreCorto}`,
+    subtitle: `Gestión de encargados generales — ${sede.nombreCorto}`,
   });
 
-  // El tab "Datos Administrativos" es exclusivo de Orellana.
-  if (!esOrellana) {
-    document.querySelectorAll(".solo-orellana").forEach((el) => (el.style.display = "none"));
-  }
-
-  // ----- Conexión real al backend (ambas sedes) -----
+  // ----- Conexión real al backend -----
   try {
     data.encargados = await fetchEncargados(sede.id);
-    console.log(`✅ Encargados cargados desde la base de datos real de ${sede.nombreCorto}.`);
+    console.log("✅ Encargados cargados correctamente.");
   } catch (error) {
     console.error("❌ No se pudo conectar al backend, usando datos simulados:", error.message);
   }
 
-  document.getElementById("listadoTitulo").textContent = `Encargados — ${sede.nombreCorto}`;
+  document.getElementById("listadoTitulo").textContent = "Listado de Encargados";
   document.getElementById("statEnSede").textContent = data.encargados.length;
 
   const thead = document.getElementById("tablaHead");
   thead.innerHTML = `<tr>
-        <th>cedula_encargado</th><th>nombre_encargado</th><th>apellido_encargado</th><th>telefono_encargado</th><th>id_sede_encargado</th><th>Acciones</th>
+        <th>Cédula</th>
+        <th>Nombre</th>
+        <th>Apellido</th>
+        <th>Teléfono</th>
+        <th>Sede</th>
+        <th>Acciones</th>
       </tr>`;
 
   const tbody = document.getElementById("encargadosTableBody");
@@ -52,7 +51,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <td>${nombreCelda}</td>
           <td>${e.apellido}</td>
           <td>${e.telefono || "-"}</td>
-          <td>${e.idSede ?? sede.id}</td>
+          <td>${e.idSede ?? "-"}</td>
           <td>
             <div class="table-actions">
               <a href="encargados-detalle.html?cedula=${e.cedula}" class="table-action-btn" title="Ver detalle">
@@ -71,13 +70,23 @@ document.addEventListener("DOMContentLoaded", async () => {
       .join("");
   }
 
-  searchInput.addEventListener("input", () => {
+  const filterSelect = document.getElementById("filtroSedeSelect");
+
+  function filtrarYMostrar() {
     const texto = searchInput.value.trim().toLowerCase();
-    const filtrados = data.encargados.filter(
-      (e) => !texto || `${e.cedula} ${e.nombre} ${e.apellido}`.toLowerCase().includes(texto)
-    );
+    const sedeFiltro = filterSelect.value;
+
+    const filtrados = data.encargados.filter((e) => {
+      const cumpleTexto = !texto || `${e.cedula} ${e.nombre} ${e.apellido}`.toLowerCase().includes(texto);
+      const cumpleSede = !sedeFiltro || e.idSede === sedeFiltro;
+      return cumpleTexto && cumpleSede;
+    });
     render(filtrados);
-  });
+  }
+
+  searchInput.addEventListener("input", filtrarYMostrar);
+  filterSelect.addEventListener("change", filtrarYMostrar);
 
   render(data.encargados);
 });
+
