@@ -73,35 +73,20 @@ router.post("/", async (req, res) => {
     // automáticamente según el CHECK de id_sede_laptop en cada tabla base,
     // usando el Linked Server configurado entre ambos nodos.
     //
-    // SQL Server prohíbe la cláusula OUTPUT cuando el destino de un INSERT
-    // es una vista particionada, así que acá no se puede resolver todo en
-    // una sola sentencia como antes (INSERT ... OUTPUT INSERTED.* contra
-    // Laptop_${idSede} directo). Se separa en pasos: calcular el siguiente
-    // id_laptop (filtrado por id_sede_laptop, para mantener la numeración
-    // independiente por sede), insertar sin OUTPUT, y hacer un SELECT aparte
-    // para devolver la fila creada.
-    //
-    // Sin transacción explícita: envolver el cálculo + insert en un
-    // BEGIN TRAN aquí arriesgaría que SQL Server promueva la transacción a
-    // distribuida (MSDTC) en cuanto tocara la tabla remota vía el Linked
-    // Server — algo que no está validado en este entorno. En su lugar, se
-    // usa la propia restricción de PK de Laptop_01/Laptop_02 como red de
-    // seguridad: si dos creaciones casi simultáneas calculan el mismo id
-    // (error SQL 2627, violación de clave primaria), se reintenta una vez.
+    // El cálculo del siguiente id y el INSERT se hacen en UN solo batch
+    // transaccional (SET XACT_ABORT ON; BEGIN TRANSACTION; ... COMMIT). Como
+    // ya se validó que MSDTC funciona entre ambos nodos, cuando la sede es
+    // "02" SQL Server promueve esta transacción a distribuida (2PC) al cruzar
+    // el Linked Server; para sede "01" es una transacción local. El id nuevo
+    // se devuelve con un SELECT de variable al final (SQL Server prohíbe
+    // OUTPUT contra una vista particionada, pero un SELECT de variable sí se
+    // permite). Se conserva el reintento único ante colisión de PK (error
+    // 2627) como salvaguarda de concurrencia.
     const pool = await getPoolForSede("01");
-    
-    const calcularSiguienteId = async () => {
+
+    const crearLaptop = async () => {
       const r = await pool
         .request()
-        .input("id_sede_laptop", sql.VarChar, idSede)
-        .query(`SELECT ISNULL(MAX(id_laptop), 0) + 1 AS siguiente FROM V_laptop WHERE id_sede_laptop = @id_sede_laptop`);
-      return r.recordset[0].siguiente;
-    };
-
-    const insertarLaptop = (idLaptop) =>
-      pool
-        .request()
-        .input("id_laptop", sql.Int, idLaptop)
         .input("marca", sql.VarChar, marca)
         .input("modelo", sql.VarChar, modelo)
         .input("procesador", sql.VarChar, procesador)
@@ -110,29 +95,40 @@ router.post("/", async (req, res) => {
         .input("id_sede_laptop", sql.VarChar, idSede)
         .query(`
           SET XACT_ABORT ON;
-          INSERT INTO V_laptop (id_laptop, marca, modelo, procesador, memoria_ram, disponibilidad, estado_fisico, id_sede_laptop)
-          VALUES (@id_laptop, @marca, @modelo, @procesador, @memoria_ram, 'Disponible', @estado_fisico, @id_sede_laptop)
-        `);
+          BEGIN TRANSACTION;
 
-    let idLaptop = await calcularSiguienteId();
+          DECLARE @nuevo INT = (SELECT ISNULL(MAX(id_laptop), 0) + 1 FROM V_laptop WHERE id_sede_laptop = @id_sede_laptop);
+
+          INSERT INTO V_laptop (id_laptop, marca, modelo, procesador, memoria_ram, disponibilidad, estado_fisico, id_sede_laptop)
+          VALUES (@nuevo, @marca, @modelo, @procesador, @memoria_ram, 'Disponible', @estado_fisico, @id_sede_laptop);
+
+          COMMIT TRANSACTION;
+          SELECT @nuevo AS id_laptop;
+        `);
+      return r.recordset[0].id_laptop;
+    };
+
+    let idLaptop;
     try {
-      await insertarLaptop(idLaptop);
+      idLaptop = await crearLaptop();
     } catch (error) {
       if (error.number === 2627) {
-        idLaptop = await calcularSiguienteId();
-        await insertarLaptop(idLaptop);
+        idLaptop = await crearLaptop();
       } else {
         throw error;
       }
     }
 
-    const creada = await pool
-      .request()
-      .input("id_laptop", sql.Int, idLaptop)
-      .input("id_sede_laptop", sql.VarChar, idSede)
-      .query(`SELECT * FROM V_laptop WHERE id_laptop = @id_laptop AND id_sede_laptop = @id_sede_laptop`);
-
-    res.status(201).json(creada.recordset[0]);
+    res.status(201).json({
+      id_laptop: idLaptop,
+      marca,
+      modelo,
+      procesador,
+      memoria_ram,
+      disponibilidad: "Disponible",
+      estado_fisico,
+      id_sede_laptop: idSede,
+    });
   } catch (error) {
     console.error("Error en POST /api/laptops:", error.message);
     res.status(500).json({ error: "Error creando laptop", detalle: error.message });
@@ -154,32 +150,58 @@ router.put("/:id", async (req, res) => {
       return res.status(400).json({ error: "Faltan campos requeridos" });
     }
 
-    const pool = await getPoolForSede(idSede);
-    const tabla = `Laptop_${idSede}`;
+    // Se modifica vía V_laptop dentro de una transacción distribuida nativa
+    // (SET XACT_ABORT ON; BEGIN TRANSACTION; ... COMMIT), siempre por el pool
+    // de Orellana: SQL Server enruta el UPDATE al fragmento físico correcto y,
+    // cuando la sede es "02", promueve la transacción a distribuida (2PC) al
+    // cruzar el Linked Server. Primero se lee la fila (existencia +
+    // disponibilidad actual, que este formulario no edita) porque no se puede
+    // usar OUTPUT contra una vista particionada.
+    const pool = await getPoolForSede("01");
+
+    const existente = await pool
+      .request()
+      .input("id", sql.Int, id)
+      .input("id_sede_laptop", sql.VarChar, idSede)
+      .query(`SELECT disponibilidad FROM V_laptop WHERE id_laptop = @id AND id_sede_laptop = @id_sede_laptop`);
+
+    if (existente.recordset.length === 0) {
+      return res.status(404).json({ error: "Laptop no encontrada" });
+    }
 
     // disponibilidad no se toca aquí: no es editable desde este formulario,
     // la controla el flujo de préstamos.
-    const resultado = await pool
+    await pool
       .request()
       .input("id", sql.Int, id)
+      .input("id_sede_laptop", sql.VarChar, idSede)
       .input("marca", sql.VarChar, marca)
       .input("modelo", sql.VarChar, modelo)
       .input("procesador", sql.VarChar, procesador)
       .input("memoria_ram", sql.VarChar, memoria_ram)
       .input("estado_fisico", sql.VarChar, estado_fisico)
       .query(`
-        UPDATE ${tabla}
+        SET XACT_ABORT ON;
+        BEGIN TRANSACTION;
+
+        UPDATE V_laptop
         SET marca = @marca, modelo = @modelo, procesador = @procesador,
             memoria_ram = @memoria_ram, estado_fisico = @estado_fisico
-        OUTPUT INSERTED.*
-        WHERE id_laptop = @id
+        WHERE id_laptop = @id AND id_sede_laptop = @id_sede_laptop;
+
+        COMMIT TRANSACTION;
       `);
 
-    if (resultado.recordset.length === 0) {
-      return res.status(404).json({ error: "Laptop no encontrada" });
-    }
-
-    res.json(resultado.recordset[0]);
+    res.json({
+      id_laptop: Number(id),
+      marca,
+      modelo,
+      procesador,
+      memoria_ram,
+      disponibilidad: existente.recordset[0].disponibilidad,
+      estado_fisico,
+      id_sede_laptop: idSede,
+    });
   } catch (error) {
     console.error("Error en PUT /api/laptops/:id:", error.message);
     res.status(500).json({ error: "Error actualizando laptop", detalle: error.message });
