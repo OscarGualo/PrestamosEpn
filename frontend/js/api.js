@@ -137,11 +137,22 @@ async function fetchEncargados(idSede) {
   return datos.map(mapEncargadoRow);
 }
 
-async function createEncargado({ cedula, nombre, apellido, telefono, correo, nivelTitulo, salario }, idSede) {
+async function fetchEncargadosCentralizado(idSede) {
+  const respuesta = await fetch(`${API_BASE_URL}/encargados/centralizado?sede=${idSede}`);
+
+  if (!respuesta.ok) {
+    throw new Error(await leerError(respuesta));
+  }
+
+  const datos = await respuesta.json();
+  return datos.map(mapEncargadoRow);
+}
+
+async function createEncargado({ cedula, nombre, apellido, telefono, correo, nivelTitulo, salario, idSedeEncargado }, idSede) {
   const respuesta = await fetch(`${API_BASE_URL}/encargados`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cedula, nombre, apellido, telefono, correo, nivelTitulo, salario, idSede }),
+    body: JSON.stringify({ cedula, nombre, apellido, telefono, correo, nivelTitulo, salario, idSedeEncargado, idSede }),
   });
 
   if (!respuesta.ok) {

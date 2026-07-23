@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   renderAppLayout("laptops", {
     title: "Laptops — Todas las sedes",
-    subtitle: "Inventario combinado (V_laptop)",
+    subtitle: "Inventario combinado",
   });
 
   let laptops = [];
@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   try {
     laptops = await fetchLaptopsTodas();
-    console.log("✅ Laptops de ambas sedes cargadas desde V_laptop.");
+    console.log("✅ Laptops de ambas sedes cargadas correctamente.");
   } catch (error) {
     console.error("❌ No se pudo conectar al backend:", error.message);
     tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No se pudo cargar el inventario combinado: ${error.message}</td></tr>`;

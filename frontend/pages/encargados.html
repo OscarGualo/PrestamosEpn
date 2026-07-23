@@ -25,16 +25,15 @@
           <button type="button" class="module-tab active">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
             Encargados
           </button>
-          <a href="encargados-administrativo.html" class="module-tab solo-orellana">
+          <a href="encargados-centralizado.html" class="module-tab">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
               <path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
-            Datos Administrativos
+            Info Expandida
           </a>
           <a href="encargados-crear.html" class="module-tab">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -88,6 +87,13 @@
               <span id="listadoTitulo">Encargados</span>
             </div>
             <div class="toolbar-actions">
+              <div class="filter-select-wrap" style="margin-right: 10px;">
+                <select id="filtroSedeSelect" style="padding: 6px 12px; border: 1px solid var(--border-color); border-radius: 6px; background-color: var(--card-bg); color: var(--text-color); font-size: 0.875rem; height: 38px;">
+                  <option value="">Todas las sedes</option>
+                  <option value="01">Sede 01 — Rubén Orellana</option>
+                  <option value="02">Sede 02 — El Bosque</option>
+                </select>
+              </div>
               <div class="search-input-wrap">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />

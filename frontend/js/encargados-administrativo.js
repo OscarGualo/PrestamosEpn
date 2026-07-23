@@ -6,16 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     subtitle: "Custodia de Orellana sobre todos los encargados del sistema",
   });
 
-  // Vista exclusiva de Orellana. Si alguien llega por URL directa desde El
-  // Bosque, se bloquea toda la pantalla (mismo guard que usan las páginas
-  // de solo-Orellana del módulo Estudiantes).
-  if (sede.id !== "01") {
-    document.getElementById("appContent").innerHTML = `
-      <div class="card card-pad" style="text-align:center; color: var(--color-text-muted);">
-        Este módulo no está disponible para la Sede El Bosque.
-      </div>`;
-    return;
-  }
+  // Ambos nodos pueden ver este módulo ahora que apuntan a la vista distribuida.
 
   let registros = [];
   const tbody = document.getElementById("adminTableBody");
