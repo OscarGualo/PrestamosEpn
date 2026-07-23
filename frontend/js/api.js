@@ -11,7 +11,7 @@
    esos endpoints listos.
    =========================================== */
 
-const API_BASE_URL = "http://localhost:3000/api";
+const API_BASE_URL = "http://26.68.174.234:3000/api";
 
 // Adapta los nombres de columna de SQL Server (snake_case) a los
 // nombres que ya usa el resto del frontend (camelCase), y normaliza
