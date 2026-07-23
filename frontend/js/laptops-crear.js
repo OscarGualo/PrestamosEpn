@@ -7,7 +7,10 @@ document.addEventListener("DOMContentLoaded", () => {
     subtitle: `Registrar laptop — ${sede.nombreCorto}`,
   });
 
-  document.getElementById("sedeBox").textContent = `${sede.id} — ${sede.nombreCorto}`;
+  // La sede arranca en la de la sesión activa por comodidad, pero es editable:
+  // se puede registrar la laptop en cualquier sede y la transacción distribuida
+  // vía V_laptop la enruta al nodo correspondiente.
+  document.getElementById("sedeSelect").value = sede.id;
 
   document.getElementById("cancelarBtn").addEventListener("click", () => {
     window.location.href = "laptops.html";
@@ -20,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
+    const idSedeSeleccionada = document.getElementById("sedeSelect").value;
     const marca = document.getElementById("marcaInput").value.trim();
     const modelo = document.getElementById("modeloInput").value.trim();
     const procesador = document.getElementById("procesadorInput").value.trim();
@@ -34,9 +38,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     errorBox.classList.remove("visible");
 
-    if (sede.id === "01" || sede.id === "02") {
+    if (idSedeSeleccionada === "01" || idSedeSeleccionada === "02") {
       try {
-        await createLaptop({ marca, modelo, procesador, ram, estado }, sede.id);
+        await createLaptop({ marca, modelo, procesador, ram, estado }, idSedeSeleccionada);
         window.location.href = "laptops.html";
       } catch (error) {
         errorText.textContent = `No se pudo crear la laptop: ${error.message}`;
@@ -45,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    crearLaptop(data, sede.id, { marca, modelo, procesador, ram, estado });
+    crearLaptop(data, idSedeSeleccionada, { marca, modelo, procesador, ram, estado });
     window.location.href = "laptops.html";
   });
 });

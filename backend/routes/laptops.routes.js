@@ -209,6 +209,13 @@ router.put("/:id", async (req, res) => {
 });
 
 // ----- Eliminar laptop -----
+// Las validaciones (existencia, disponibilidad, historial de préstamos) se
+// leen localmente contra la tabla de la sede: es el mismo dato físico y no
+// hace falta cruzar el Linked Server solo para validar. El DELETE en sí va
+// contra V_laptop dentro de una transacción distribuida nativa (SET
+// XACT_ABORT ON; BEGIN TRANSACTION; ... COMMIT) por poolOrellana: SQL Server
+// enruta al fragmento correcto y promueve a distribuida (2PC) cuando la sede
+// es "02"; local para "01".
 router.delete("/:id", async (req, res) => {
   try {
     const { id } = req.params;
@@ -219,6 +226,7 @@ router.delete("/:id", async (req, res) => {
     }
 
     const pool = await getPoolForSede(idSede);
+    const poolOrellana = await getPoolForSede("01");
     const tabla = `Laptop_${idSede}`;
 
     const laptop = await pool
@@ -249,7 +257,18 @@ router.delete("/:id", async (req, res) => {
         .json({ error: "No se puede eliminar: esta laptop tiene préstamos registrados en su historial." });
     }
 
-    await pool.request().input("id", sql.Int, id).query(`DELETE FROM ${tabla} WHERE id_laptop = @id`);
+    await poolOrellana
+      .request()
+      .input("id", sql.Int, id)
+      .input("id_sede_laptop", sql.VarChar, idSede)
+      .query(`
+        SET XACT_ABORT ON;
+        BEGIN TRANSACTION;
+
+        DELETE FROM V_laptop WHERE id_laptop = @id AND id_sede_laptop = @id_sede_laptop;
+
+        COMMIT TRANSACTION;
+      `);
 
     res.json({ ok: true });
   } catch (error) {
